@@ -94,12 +94,16 @@
                      built per test run from the dump by db/demo-db.sh into a
                      temporary folder; the dump and the dev DB are never
                      written. The command runs in the demo folder (surefire's
-                     working directory). The demo has no test configuration yet. -->
+                     working directory). test.config.sql (playground model v5
+                     section 3, phase D6a): the demo's test-only configuration,
+                     applied to that database afterwards (ids >= 100000, never
+                     dumped). -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <systemPropertyVariables>
                         <test.db.build>db/demo-db.sh build {db}</test.db.build>
+                        <test.config.sql>${project.basedir}/src/test/resources/test-config.sql</test.config.sql>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

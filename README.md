@@ -36,7 +36,9 @@ registrations, birth dates and creation times).
 | `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it, `add-column` for new entities and attributes |
 | `dev-app.sh` | the demo app in one command: backend on 8091, web app on 8384 (`start`, `status`, `stop`, `reset`, `dump`) |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
-| `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages, a new record of every new form saves and its dates come back as ISO text; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
+| `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages, a new record of every new form saves and its dates come back as ISO text; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts; `TestConfigurationTests`: the test-only configuration (below) |
+| `src/test/java/sciens/cyrodracs/`, `src/test/java/sciens/enablecheck/` | the framework's own Spring tests on the demo's model (moving here from photracs, playground phases D6a–D7): the test-only boot class `CyrodracsTestApplication`; so far `AppInfoQueryTest`, `ExpressionImportsQueryTest`, `SchemaFrameworkOnlyTest`, `EnableCyrodracsAloneTest` |
+| `src/test/resources/test-config.sql` | the test-only configuration (forms `tFields`, `tSearch`, `tValidity`, `tLockedPrice`, `tFilterValues`, `tListValue`, menu group "Framework tests"; ids from 100000), applied to the test database only (surefire setting `test.config.sql`) |
 
 ## Framework version
 
@@ -95,4 +97,6 @@ Then update the dump's header and run `./dev-app.sh reset`.
 The tests build a fresh database from the dump into a temporary folder (the
 framework's `TestDatabaseSession`, registered in
 `src/test/resources/META-INF/services/`, runs `db/demo-db.sh build {db}`
-from the surefire setting `test.db.build`); they never touch the dev database.
+from the surefire setting `test.db.build`) and apply the test-only
+configuration `src/test/resources/test-config.sql` to it (`test.config.sql`);
+they never touch the dev database.

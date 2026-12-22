@@ -42,6 +42,10 @@ import static org.junit.jupiter.api.Assertions.*;
  * expression compiles, every list, form and table opens, the rules give their
  * messages, and a new record of every event form saves. The records come from
  * the seed of the dump (phases D1c, D4b; its facts are in the dump's header).
+ * The test database also holds the test-only configuration
+ * (src/test/resources/test-config.sql, phase D6a): these tests leave its rows
+ * out ({@link TestConfigurationTests#isTestRow}, {@link TestConfigurationTests#isTestCode});
+ * {@link TestConfigurationTests} checks them.
  */
 @SpringBootTest
 class SliceConfigurationTests {
@@ -104,16 +108,17 @@ class SliceConfigurationTests {
     @Test
     void theIntegrityCheckerFindsNothing() {
         assertEquals(List.of(), store.getIssues().stream()
+                .filter(i -> !TestConfigurationTests.isTestRow(i.nodeId()))
                 .map(i -> i.severity() + " " + i.code() + " " + i.nodeId() + ": " + i.message()).toList());
     }
 
     @Test
     void theSliceHasItsFormsProvidersAndRenderers() {
-        assertEquals(FORMS, List.copyOf(config().getDataForms().keySet()));
-        assertEquals(PROVIDERS, List.copyOf(config().getEntityProviders().keySet()));
-        assertEquals(RENDERERS, List.copyOf(config().getEntityRenderers().keySet()));
+        assertEquals(FORMS, dumpCodes(config().getDataForms().keySet()));
+        assertEquals(PROVIDERS, dumpCodes(config().getEntityProviders().keySet()));
+        assertEquals(RENDERERS, dumpCodes(config().getEntityRenderers().keySet()));
         assertEquals(List.of("welcome", "limits", "grpContacts", "grpEvents", "grpMasterData"),
-                List.copyOf(config().getViewTree().keySet()));
+                dumpCodes(config().getViewTree().keySet()));
         List<String> lists = new ArrayList<>();
         collectLists(config().getViewTree().values(), lists);
         assertEquals(LISTS, lists);
@@ -125,7 +130,10 @@ class SliceConfigurationTests {
         int snippets = 0;
         int classes = 0;
         int contextPaths = 0;
+        int all = 0;
         for (Expression e : config().getExpressions().values()) {
+            if (TestConfigurationTests.isTestCode(e.getCode())) continue;
+            all++;
             if (e.getType() == ExpressionType.INJECTABLE_SNIPPET) snippets++;
             else if (e.getType() == ExpressionType.INJECTABLE_CLASS) classes++;
             else {
@@ -139,7 +147,7 @@ class SliceConfigurationTests {
         assertEquals(SNIPPETS, snippets, "snippets");
         assertEquals(CLASSES, classes, "classes");
         assertEquals(CONTEXT_PATHS, contextPaths, "context paths");
-        assertEquals(SNIPPETS + CLASSES + CONTEXT_PATHS, config().getExpressions().size(), "the 32 expressions");
+        assertEquals(SNIPPETS + CLASSES + CONTEXT_PATHS, all, "the 32 expressions");
     }
 
     @Test
@@ -328,8 +336,14 @@ class SliceConfigurationTests {
         return messages;
     }
 
+    /** The codes of the dump's configuration, in order (without the test-only configuration). */
+    private static List<String> dumpCodes(Collection<String> codes) {
+        return codes.stream().filter(c -> !TestConfigurationTests.isTestCode(c)).toList();
+    }
+
     private static void collectLists(Collection<ViewNode> nodes, List<String> lists) {
         for (ViewNode node : nodes) {
+            if (TestConfigurationTests.isTestCode(node.getCode())) continue;
             if (node.getType() == ViewNodeType.ENTITY_LIST) lists.add(node.getCode());
             collectLists(node.getChildren(), lists);
         }
