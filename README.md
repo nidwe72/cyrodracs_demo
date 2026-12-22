@@ -20,7 +20,10 @@ and `dev-app.sh`, which runs the demo next to photracs. Phase D4a: the
 demo on framework 0.2.0 (web app on library tag v0.2.0) with the framework's
 test support; the event entities (`EventSeries`, `Event`, `Registration`)
 and the contact's `birthDate` and `createdAt` (ISO text) in the dump through
-`db/demo-db.sh add-column`; their forms, menu and seed follow in D4b.
+`db/demo-db.sh add-column`. Phase D4b: the rest of model v5's configuration
+(10 forms, 22 providers, 7 renderers, the menu group Events with its filter
+examples, 20 lists) and the rest of the seed (4 event series, 8 events, 40
+registrations, birth dates and creation times).
 
 ## Layout
 
@@ -33,7 +36,7 @@ and the contact's `birthDate` and `createdAt` (ISO text) in the dump through
 | `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it, `add-column` for new entities and attributes |
 | `dev-app.sh` | the demo app in one command: backend on 8091, web app on 8384 (`start`, `status`, `stop`, `reset`, `dump`) |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
-| `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
+| `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages, a new record of every new form saves and its dates come back as ISO text; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
 
 ## Framework version
 

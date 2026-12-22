@@ -2,7 +2,10 @@ package demo;
 
 import demo.model.Contact;
 import demo.model.Country;
+import demo.model.ContactKind;
 import demo.model.Employment;
+import demo.model.Event;
+import demo.model.Registration;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +14,9 @@ import sciens.cyrodracs.appconfig.AppConfigStore;
 import sciens.cyrodracs.appconfig.ViewNode;
 import sciens.cyrodracs.appconfig.service.ViewDataService;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +26,7 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The hand-written seed of the dump (phase D1c, playground model v5 2.6). The
+ * The hand-written seed of the dump (phases D1c and D4b, playground model v5 2.6). The
  * numbers here are the facts listed in the header of {@code db/demo.sql}:
  * change both together.
  */
@@ -35,7 +41,8 @@ class SeedTests {
     static final Map<String, Long> ROWS = rows(
             "contacts", 40, "persons", 30, "organisations", 10, "addresses", 45, "employments", 25,
             "newsletter", 16, "attention", 9, "atEmails", 11, "oldOrganisations", 4, "germanSpeaking", 33,
-            "former", 9, "partTime", 16, "countries", 249, "euCountries", 27, "tags", 6);
+            "former", 9, "partTime", 16, "series", 4, "events", 8, "registrations", 40, "withFee", 5, "large", 4,
+            "countries", 249, "euCountries", 27, "tags", 6);
 
     @Test
     void everyListShowsTheSeedRows() {
@@ -80,12 +87,66 @@ class SeedTests {
     }
 
     @Test
+    void theEventSeedAndTheContactDatesReadThroughTheEntities() {
+        LocalDate today = LocalDate.now();
+        List<Contact> contacts = entityManager.createQuery("select c from Contact c", Contact.class).getResultList();
+        long born = 0;
+        for (Contact c : contacts) {
+            assertNotNull(c.getCreatedAt(), "createdAt of contact " + c.getId());
+            assertEquals(0, c.getCreatedAt().getNano(), "createdAt in whole seconds, contact " + c.getId());
+            if (c.getBirthDate() != null) {
+                born++;
+                assertEquals(ContactKind.PERSON, c.getKind(), "a birth date only for persons");
+            }
+        }
+        assertEquals(27, born, "persons with a birth date");
+        assertEquals(LocalDate.of(1990, 4, 1), entityManager.find(Contact.class, 11L).getBirthDate());
+
+        List<Event> events = entityManager.createQuery("select e from Event e", Event.class).getResultList();
+        assertEquals(8, events.size());
+        for (Event e : events) {
+            if (e.getEventDate() != null) {
+                assertTrue(e.getEventDate().isBefore(today), "event " + e.getId() + " lies in the past");
+                assertEquals(e.getYear().intValue(), e.getEventDate().getYear(), "event " + e.getId());
+            } else {
+                assertTrue(e.getYear() < today.getYear(), "event " + e.getId() + " lies in the past");
+            }
+            if (e.getVenue() != null) {
+                assertEquals(e.getSeries().getOrganiser().getId(), e.getVenue().getContact().getId(),
+                        "the venue of event " + e.getId() + " is an address of the organiser");
+            }
+            if (e.getStartTime() != null && e.getEndTime() != null) {
+                assertTrue(e.getEndTime().isAfter(e.getStartTime()), "event " + e.getId());
+            }
+        }
+        Event party = entityManager.find(Event.class, 2L);
+        assertEquals(LocalTime.of(22, 15, 30), party.getEndTime());
+        assertEquals(LocalTime.of(18, 30), party.getStartTime());
+        assertEquals(0, new BigDecimal("12.50").compareTo(party.getPrice()), "12.50 (scale lost: gap 7)");
+        assertNull(entityManager.find(Event.class, 7L).getEventDate(), "event 7 has no date");
+
+        List<Registration> registrations = entityManager
+                .createQuery("select r from Registration r", Registration.class).getResultList();
+        assertEquals(40, registrations.size());
+        for (Registration r : registrations) {
+            assertEquals(ContactKind.PERSON, r.getAttendee().getKind(), "attendee of registration " + r.getId());
+            assertTrue(r.getRating() == null || (r.getRating() >= 1 && r.getRating() <= 5), "rating " + r.getId());
+            assertTrue(r.getRegisteredAt() == null || r.getRegisteredAt().getNano() == 0, "registration " + r.getId());
+        }
+        assertEquals(12, registrations.stream().filter(r -> r.getRating() == null).count(), "not rated");
+        assertNull(entityManager.find(Registration.class, 34L).getRegisteredAt());
+    }
+
+    @Test
     void theWelcomeAndLimitsPagesHaveTheirTexts() {
         Map<String, ViewNode> tree = store.getAppConfig().getViewTree();
         String welcome = tree.get("welcome").getContent();
         String limits = tree.get("limits").getContent();
         assertTrue(welcome.contains("A tour in three steps"), welcome);
         assertTrue(welcome.contains("tick Active on a new contact"), welcome);
+        assertTrue(welcome.contains("the events organisations run"), welcome);
+        assertTrue(tree.get("grpEvents").getChildren().stream()
+                .anyMatch(n -> "aboutEvents".equals(n.getCode()) && n.getContent().contains("bottom up")), "aboutEvents");
         assertTrue(welcome.contains("a reset brings the example back"), welcome);
         List<String> numbered = new ArrayList<>();
         for (String line : limits.split("\n")) {

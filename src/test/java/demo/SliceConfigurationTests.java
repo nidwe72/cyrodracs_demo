@@ -19,6 +19,8 @@ import sciens.cyrodracs.appconfig.ViewNodeType;
 import sciens.cyrodracs.appconfig.service.ColumnFilterMetadataService;
 import sciens.cyrodracs.appconfig.service.DataFormEvaluationService;
 import sciens.cyrodracs.appconfig.service.DataFormPersistenceService;
+import sciens.cyrodracs.appconfig.service.DataFormSaveService;
+import sciens.cyrodracs.appconfig.service.EntitySelectService;
 import sciens.cyrodracs.appconfig.service.GridDataService;
 import sciens.cyrodracs.appconfig.service.ViewDataService;
 import sciens.cyrodracs.expression.CompileCheckService;
@@ -34,32 +36,40 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The configuration of the slice "Contacts" (phase D1b, playground model v5
- * 2.1-2.5 and 4.8) as it comes from the dump: the integrity checker finds
- * nothing, every injectable expression compiles, and every list, form and
- * table of the slice opens. The records come from the seed of the dump
- * (phase D1c; its facts are in the dump's header).
+ * The configuration of the demo (playground model v5 2.1-2.5: the slice
+ * "Contacts" of phase D1b, the events and the contact's dates of phase D4b) as
+ * it comes from the dump: the integrity checker finds nothing, every injectable
+ * expression compiles, every list, form and table opens, the rules give their
+ * messages, and a new record of every event form saves. The records come from
+ * the seed of the dump (phases D1c, D4b; its facts are in the dump's header).
  */
 @SpringBootTest
 class SliceConfigurationTests {
 
     static final List<String> FORMS = List.of("contactForm", "addressForm", "phoneNumberForm", "countryForm",
-            "tagForm", "contactTagForm", "employmentForm");
+            "tagForm", "contactTagForm", "employmentForm", "eventSeriesForm", "eventForm", "registrationForm");
 
     static final List<String> PROVIDERS = List.of("allContacts", "persons", "organisations", "newsletterReaders",
             "needsAttention", "atEmails", "oldOrganisations", "allAddresses", "germanSpeaking",
-            "addressesOfEmployer", "allEmployments", "formerEmployments", "partTimeEmployments", "allCountries",
-            "euCountries", "allTags");
+            "addressesOfEmployer", "venuesOfOrganiser", "allEmployments", "formerEmployments",
+            "partTimeEmployments", "allSeries", "allEvents", "eventsWithFee", "largeEvents", "allRegistrations",
+            "allCountries", "euCountries", "allTags");
 
-    static final List<String> RENDERERS = List.of("contactName", "countryCaption", "tagName", "addressCaption");
+    static final List<String> RENDERERS = List.of("contactName", "countryCaption", "tagName", "addressCaption",
+            "seriesCaption", "eventCaption", "eventWithOrganiser");
 
-    /** 12 snippets and 7 classes (model v5 2.3, the slice's part). */
-    static final int SNIPPETS = 12;
+    /**
+     * The 31 expressions of model v5 2.3 (23 snippets, 7 classes, the context path organiserIdOfEditor) and
+     * the snippet formContextOn: the workaround that lets the venue select hand the form to its provider's
+     * filter (an entity select does that only for a provider with a FilterInjectableRef).
+     */
+    static final int SNIPPETS = 24;
     static final int CLASSES = 7;
+    static final int CONTEXT_PATHS = 1;
 
     static final List<String> LISTS = List.of("contacts", "persons", "organisations", "addresses", "employments",
             "newsletter", "attention", "atEmails", "oldOrganisations", "germanSpeaking", "former", "partTime",
-            "countries", "euCountries", "tags");
+            "series", "events", "registrations", "withFee", "large", "countries", "euCountries", "tags");
 
     @Autowired AppConfigStore store;
     @Autowired CompileCheckService compileCheck;
@@ -68,9 +78,19 @@ class SliceConfigurationTests {
     @Autowired DataFormPersistenceService forms;
     @Autowired DataFormEvaluationService evaluation;
     @Autowired GridDataService grids;
+    @Autowired EntitySelectService selects;
+    @Autowired DataFormSaveService saveService;
+    @Autowired jakarta.persistence.EntityManager entityManager;
 
-    /** Seed records by entity type (dump header): Chess Club Linz, its address in Linz, Austria, the tag VIP. */
-    static final Map<String, Long> SEED = Map.of("CONTACT", 2L, "ADDRESS", 3L, "COUNTRY", 14L, "TAG", 1L);
+    /**
+     * Seed records by entity type (dump header): Chess Club Linz, its address in Linz, Austria, the tag VIP,
+     * the series Summer party (Berger &amp; Söhne), its event of 2026 and a registration for it.
+     */
+    static final Map<String, Long> SEED = Map.of("CONTACT", 2L, "ADDRESS", 3L, "COUNTRY", 14L, "TAG", 1L,
+            "EVENT_SERIES", 1L, "EVENT", 2L, "REGISTRATION", 6L);
+
+    /** Anna Berger: a person with registrations (dump header). */
+    static final long PERSON = 11L;
 
     @BeforeEach
     void reload() {
@@ -92,7 +112,7 @@ class SliceConfigurationTests {
         assertEquals(FORMS, List.copyOf(config().getDataForms().keySet()));
         assertEquals(PROVIDERS, List.copyOf(config().getEntityProviders().keySet()));
         assertEquals(RENDERERS, List.copyOf(config().getEntityRenderers().keySet()));
-        assertEquals(List.of("welcome", "limits", "grpContacts", "grpMasterData"),
+        assertEquals(List.of("welcome", "limits", "grpContacts", "grpEvents", "grpMasterData"),
                 List.copyOf(config().getViewTree().keySet()));
         List<String> lists = new ArrayList<>();
         collectLists(config().getViewTree().values(), lists);
@@ -104,17 +124,22 @@ class SliceConfigurationTests {
         List<String> failures = new ArrayList<>();
         int snippets = 0;
         int classes = 0;
+        int contextPaths = 0;
         for (Expression e : config().getExpressions().values()) {
             if (e.getType() == ExpressionType.INJECTABLE_SNIPPET) snippets++;
             else if (e.getType() == ExpressionType.INJECTABLE_CLASS) classes++;
-            else continue;
+            else {
+                if (e.getType() == ExpressionType.CONTEXT_PATH) contextPaths++;
+                continue;
+            }
             CompileCheckResult r = compileCheck.check(e.getType(), e.getBaseClass(), e.getExpression(), null);
             if (!r.valid()) failures.add(e.getCode() + ": " + r.errors());
         }
         assertEquals(List.of(), failures, "expressions that do not compile");
         assertEquals(SNIPPETS, snippets, "snippets");
         assertEquals(CLASSES, classes, "classes");
-        assertEquals(SNIPPETS + CLASSES, config().getExpressions().size(), "every expression is injectable");
+        assertEquals(CONTEXT_PATHS, contextPaths, "context paths");
+        assertEquals(SNIPPETS + CLASSES + CONTEXT_PATHS, config().getExpressions().size(), "the 32 expressions");
     }
 
     @Test
@@ -148,7 +173,8 @@ class SliceConfigurationTests {
     @Test
     void everyFormAndTableOpensForAStoredRecord() {
         Map<String, String> formOfType = Map.of("CONTACT", "contactForm", "ADDRESS", "addressForm",
-                "COUNTRY", "countryForm", "TAG", "tagForm");
+                "COUNTRY", "countryForm", "TAG", "tagForm", "EVENT_SERIES", "eventSeriesForm", "EVENT", "eventForm",
+                "REGISTRATION", "registrationForm");
         for (var entry : formOfType.entrySet()) {
             String form = entry.getValue();
             Long id = SEED.get(entry.getKey());
@@ -173,6 +199,102 @@ class SliceConfigurationTests {
         // the organisation's address (Hauptplatz 7, Linz) shows in its table
         assertEquals(1L, (long) grids.getGridData("contactForm", "addresses", SEED.get("CONTACT"), Map.of(), 0, 50)
                 .totalCount());
+        // a person: birth date and registrations show, the series do not
+        Map<String, ElementState> person = evaluation.evaluate("contactForm", PERSON, null, Map.of(), Set.of());
+        assertTrue(person.get("birthDate").isVisible(), "birthDate of a person");
+        assertTrue(person.get("registrations").isVisible(), "registrations of a person");
+        assertFalse(person.get("series").isVisible(), "series of a person");
+        assertEquals(2L, (long) grids.getGridData("contactForm", "registrations", PERSON, Map.of(), 0, 50)
+                .totalCount(), "Anna Berger's registrations");
+        // three levels: the series' events, the event's registrations, the series' registrations (event.series)
+        assertEquals(2L, (long) grids.getGridData("eventSeriesForm", "events", 1L, Map.of(), 0, 50).totalCount());
+        assertEquals(7L, (long) grids.getGridData("eventForm", "registrations", 2L, Map.of(), 0, 50).totalCount());
+        assertEquals(12L, (long) grids.getGridData("eventSeriesForm", "registrations", 1L, Map.of(), 0, 50)
+                .totalCount(), "registrations of both summer parties");
+        // the price fields follow the price kind (event 2: FIXED)
+        Map<String, ElementState> event = evaluation.evaluate("eventForm", 2L, null, Map.of(), Set.of());
+        assertTrue(event.get("price").isVisible(), "price of a FIXED event");
+        assertFalse(event.get("maxPrice").isVisible(), "maxPrice of a FIXED event");
+        // a past event can be rated
+        assertEquals(Boolean.TRUE, evaluation.evaluate("registrationForm", SEED.get("REGISTRATION"), null, Map.of(), Set.of())
+                .get("rating").getEditable(), "rating of a past event");
+    }
+
+    @Test
+    void theEventRulesRunAndTheVenuesAreTheOrganisersAddresses() {
+        Map<String, String> event = check("eventForm", null, Map.of("series", 1L, "year", "2025",
+                "date", "2024-07-04", "start", "18:30", "end", "18:00", "capacity", "0", "priceKind", "RANGE",
+                "price", "-1", "maxPrice", "-2"));
+        assertEquals(Map.of("date", "Invalid value", "end", "Invalid value", "capacity", "Invalid value",
+                "price", "Invalid value", "maxPrice", "Invalid value"), event);
+        assertEquals(Map.of(), check("eventForm", null, Map.of("series", 1L, "year", "2025",
+                "date", "2025-07-04", "start", "18:30", "end", "22:15:30", "priceKind", "RANGE",
+                "price", "12.50", "maxPrice", "12.5")), "maxPrice equal to price in another scale");
+        Map<String, String> future = check("eventForm", null, Map.of("series", 1L,
+                "year", String.valueOf(java.time.Year.now().getValue() + 6), "priceKind", "FREE"));
+        assertEquals(Map.of("year", "Invalid value"), future);
+        Map<String, String> person = check("contactForm", PERSON, Map.of("kind", "PERSON", "lastName", "Berger",
+                "birthDate", java.time.LocalDate.now().plusDays(1).toString()));
+        assertEquals(Map.of("birthDate", "Invalid value"), person);
+        // venuesOfOrganiser: editor.series.organiser.id -> the addresses of Berger & Söhne (7, 8)
+        var venues = selects.candidatesFor("eventForm", "venue", null, Map.of("series", "1"), null, 50);
+        assertEquals(2L, venues.getTotalCount(), "addresses of Berger & Söhne");
+        var stored = selects.candidatesFor("eventForm", "venue", 8L, Map.of(), null, 50);
+        assertEquals(2L, stored.getTotalCount(), "the addresses of Donau Software (Wien, Graz) for its developer day");
+    }
+
+    @Test
+    void aNewRecordOfEveryNewFormSavesAndItsDatesComeBackAsIsoText() {
+        List<Runnable> cleanup = new ArrayList<>();
+        try {
+            Long contact = save("contactForm", Map.of("kind", "PERSON", "lastName", "Datewise",
+                    "birthDate", "1990-04-01", "active", true));
+            cleanup.add(0, () -> viewData.delete("contacts", contact));
+            Long series = save("eventSeriesForm", Map.of("organiser", 7L, "name", "Winter party"));
+            cleanup.add(0, () -> viewData.delete("series", series));
+            Long event = save("eventForm", Map.of("series", series, "year", "2025", "date", "2025-12-12",
+                    "start", "18:30", "end", "22:15:30", "venue", 7L, "capacity", "40", "priceKind", "FIXED",
+                    "price", "12.50"));
+            cleanup.add(0, () -> viewData.delete("events", event));
+            Long registration = save("registrationForm", Map.of("event", event, "attendee", contact,
+                    "registered", "2025-11-30T09:05", "paid", true, "rating", 4));
+            cleanup.add(0, () -> viewData.delete("registrations", registration));
+
+            Map<String, Object> c = forms.load("contactForm", contact).getValues();
+            assertEquals("1990-04-01", String.valueOf(c.get("birthDate")));
+            assertTrue(String.valueOf(c.get("created")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d"),
+                    "createdAt, whole seconds: " + c.get("created"));
+            Map<String, Object> e = forms.load("eventForm", event).getValues();
+            assertEquals("2025-12-12", String.valueOf(e.get("date")));
+            assertEquals("18:30", String.valueOf(e.get("start")));
+            assertEquals("22:15:30", String.valueOf(e.get("end")));
+            assertEquals(0, new java.math.BigDecimal("12.50").compareTo(new java.math.BigDecimal(
+                    String.valueOf(e.get("price")))), "price (its scale is lost: gap 7)");
+            Map<String, Object> r = forms.load("registrationForm", registration).getValues();
+            // the form's JSON gives a date-time as LocalDateTime.toString (no ":00" seconds); stored with seconds
+            assertEquals("2025-11-30T09:05", String.valueOf(r.get("registered")));
+            assertEquals("2025-12-12", String.valueOf(r.get("date")), "the event's date, dotted");
+            // what the database holds: the converters' ISO text (model v5 1.3)
+            assertEquals(List.of("2025-12-12", "18:30", "22:15:30"), List.of(entityManager.createNativeQuery(
+                    "select event_date, start_time, end_time from event where id = " + event).getSingleResult())
+                    .stream().flatMap(o -> java.util.Arrays.stream((Object[]) o)).map(String::valueOf).toList());
+            assertEquals("2025-11-30T09:05:00", String.valueOf(entityManager.createNativeQuery(
+                    "select registered_at from registration where id = " + registration).getSingleResult()));
+            assertEquals("1990-04-01", String.valueOf(entityManager.createNativeQuery(
+                    "select birth_date from contact where id = " + contact).getSingleResult()));
+        } finally {
+            cleanup.forEach(Runnable::run);
+        }
+    }
+
+    /** Saves a new record of a form and returns its id. */
+    private Long save(String form, Map<String, Object> values) {
+        DataFormData data = new DataFormData();
+        data.setDataFormCode(form);
+        data.setValues(new HashMap<>(values));
+        Long id = saveService.save(data).getEntityId();
+        assertNotNull(id, form);
+        return id;
     }
 
     @Test
