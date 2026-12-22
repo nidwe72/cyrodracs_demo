@@ -1,18 +1,9 @@
 package demo;
 
-import demo.model.Address;
-import demo.model.AddressType;
-import demo.model.Contact;
-import demo.model.ContactKind;
-import demo.model.Country;
-import demo.model.Tag;
-import jakarta.persistence.EntityManager;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.support.TransactionTemplate;
 import sciens.cyrodracs.appconfig.AppConfig;
 import sciens.cyrodracs.appconfig.AppConfigStore;
 import sciens.cyrodracs.appconfig.DataForm;
@@ -46,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * The configuration of the slice "Contacts" (phase D1b, playground model v5
  * 2.1-2.5 and 4.8) as it comes from the dump: the integrity checker finds
  * nothing, every injectable expression compiles, and every list, form and
- * table of the slice opens. Records the tables need are saved here and
- * deleted again (the database is the test run's own copy of the dump).
+ * table of the slice opens. The records come from the seed of the dump
+ * (phase D1c; its facts are in the dump's header).
  */
 @SpringBootTest
 class SliceConfigurationTests {
@@ -77,27 +68,13 @@ class SliceConfigurationTests {
     @Autowired DataFormPersistenceService forms;
     @Autowired DataFormEvaluationService evaluation;
     @Autowired GridDataService grids;
-    @Autowired EntityManager entityManager;
-    @Autowired TransactionTemplate tx;
 
-    /** Records saved for one test: entity type → id. */
-    private final Map<String, Long> saved = new HashMap<>();
-    private final List<Object> toDelete = new ArrayList<>();
+    /** Seed records by entity type (dump header): Chess Club Linz, its address in Linz, Austria, the tag VIP. */
+    static final Map<String, Long> SEED = Map.of("CONTACT", 2L, "ADDRESS", 3L, "COUNTRY", 14L, "TAG", 1L);
 
     @BeforeEach
     void reload() {
         store.reload();
-    }
-
-    @AfterEach
-    void deleteSavedRecords() {
-        tx.executeWithoutResult(s -> {
-            for (int i = toDelete.size() - 1; i >= 0; i--) {
-                entityManager.remove(entityManager.merge(toDelete.get(i)));
-            }
-        });
-        toDelete.clear();
-        saved.clear();
     }
 
     private AppConfig config() {
@@ -142,14 +119,14 @@ class SliceConfigurationTests {
 
     @Test
     void everyListOpens() {
-        saveRecords();
         for (String code : LISTS) {
             var page = assertDoesNotThrow(() -> viewData.getDataPaged(code, 0, 10), code);
             assertNotNull(page.items(), code);
             assertFalse(columnFilters.getMetadata(code, null, null).isEmpty(), code + ": column filters");
         }
-        assertEquals(1L, (long) viewData.getDataPaged("organisations", 0, 10).totalCount(), "the saved organisation");
-        assertEquals(1L, (long) viewData.getDataPaged("germanSpeaking", 0, 10).totalCount(), "the address in Austria");
+        assertEquals(10L, (long) viewData.getDataPaged("organisations", 0, 10).totalCount(), "the seed's organisations");
+        assertEquals(33L, (long) viewData.getDataPaged("germanSpeaking", 0, 10).totalCount(),
+                "the seed's addresses in AT, DE, CH, LI");
     }
 
     @Test
@@ -170,12 +147,11 @@ class SliceConfigurationTests {
 
     @Test
     void everyFormAndTableOpensForAStoredRecord() {
-        saveRecords();
         Map<String, String> formOfType = Map.of("CONTACT", "contactForm", "ADDRESS", "addressForm",
                 "COUNTRY", "countryForm", "TAG", "tagForm");
         for (var entry : formOfType.entrySet()) {
             String form = entry.getValue();
-            Long id = saved.get(entry.getKey());
+            Long id = SEED.get(entry.getKey());
             assertNotNull(assertDoesNotThrow(() -> forms.load(form, id), form), form);
             assertDoesNotThrow(() -> evaluation.evaluate(form, id, null, Map.of(), Set.of()), form);
             DataForm df = config().getDataForms().get(form);
@@ -187,22 +163,21 @@ class SliceConfigurationTests {
             }
         }
         // the organisation: its fields and tables show, the person fields do not
-        Map<String, ElementState> org = evaluation.evaluate("contactForm", saved.get("CONTACT"), null,
+        Map<String, ElementState> org = evaluation.evaluate("contactForm", SEED.get("CONTACT"), null,
                 Map.of(), Set.of());
         assertTrue(org.get("organisation").isVisible(), "organisation");
         assertFalse(org.get("lastName").isVisible(), "lastName");
         assertTrue(org.get("staff").isVisible(), "staff");
         assertTrue(org.get("members").isVisible(), "members");
         assertFalse(org.get("jobs").isVisible(), "jobs of an organisation without jobs");
-        // the organisation's address shows in its table
-        assertEquals(1L, (long) grids.getGridData("contactForm", "addresses", saved.get("CONTACT"), Map.of(), 0, 50)
+        // the organisation's address (Hauptplatz 7, Linz) shows in its table
+        assertEquals(1L, (long) grids.getGridData("contactForm", "addresses", SEED.get("CONTACT"), Map.of(), 0, 50)
                 .totalCount());
     }
 
     @Test
     void theValidityRulesRunWithTheirMessages() {
-        saveRecords();
-        Long club = saved.get("CONTACT");
+        Long club = SEED.get("CONTACT");
         Map<String, String> contact = check("contactForm", club, Map.of("kind", "ORGANISATION",
                 "organisation", "Chess Club Linz", "founded", "999", "email", "not-an-email", "partOf", club));
         assertEquals(Map.of(
@@ -211,8 +186,8 @@ class SliceConfigurationTests {
                 "partOf", "An organisation cannot be part of itself."), contact);
         assertEquals(Map.of(), check("contactForm", club, Map.of("kind", "ORGANISATION",
                 "organisation", "Chess Club Linz", "founded", "1921", "email", "info@schach-linz.at")));
-        Map<String, String> address = check("addressForm", saved.get("ADDRESS"), Map.of("contact", club,
-                "type", "WORK", "city", "Linz", "country", saved.get("COUNTRY"), "from", "1910", "latitude", "91"));
+        Map<String, String> address = check("addressForm", SEED.get("ADDRESS"), Map.of("contact", club,
+                "type", "WORK", "city", "Linz", "country", SEED.get("COUNTRY"), "from", "1910", "latitude", "91"));
         assertEquals(Map.of(
                 "from", "Chess Club Linz was founded in 1921; the address cannot be older.",
                 "latitude", "Invalid value"), address);
@@ -229,37 +204,6 @@ class SliceConfigurationTests {
         Map<String, String> messages = new HashMap<>();
         for (ValidityResult r : forms.check(data)) messages.put(r.getElement(), r.getMessage());
         return messages;
-    }
-
-    /** An organisation with one address in Austria, and a tag. */
-    private void saveRecords() {
-        tx.executeWithoutResult(s -> {
-            Country austria = new Country();
-            austria.setCode("AT");
-            austria.setName("Austria");
-            austria.setCallingCode("+43");
-            austria.setEuMember(true);
-            entityManager.persist(austria);
-            Contact club = new Contact();
-            club.setKind(ContactKind.ORGANISATION);
-            club.setOrganisationName("Chess Club Linz");
-            club.setFoundedYear(1921);
-            entityManager.persist(club);
-            Address address = new Address();
-            address.setContact(club);
-            address.setType(AddressType.WORK);
-            address.setCity("Linz");
-            address.setCountry(austria);
-            entityManager.persist(address);
-            Tag tag = new Tag();
-            tag.setName("Press");
-            entityManager.persist(tag);
-            toDelete.addAll(List.of(austria, club, address, tag));
-            saved.put("COUNTRY", austria.getId());
-            saved.put("CONTACT", club.getId());
-            saved.put("ADDRESS", address.getId());
-            saved.put("TAG", tag.getId());
-        });
     }
 
     private static void collectLists(Collection<ViewNode> nodes, List<String> lists) {

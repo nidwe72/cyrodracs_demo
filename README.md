@@ -10,8 +10,11 @@ Status: first slice "Contacts" in progress. Phase D1a: the backend with the
 seven slice entities and the first database dump (schema and migration
 ledger). Phase D1b: the slice's configuration in the dump: 7 forms, 16
 entity providers, 4 renderers, 19 expressions and the menu (groups Contacts
-with its filter examples and Master data; the welcome and limits pages are
-placeholders until the seed phase D1c). No seed data yet.
+with its filter examples and Master data; the welcome and limits pages).
+Phase D1c: the hand-written seed (all 249 ISO countries, 10 organisations,
+30 persons, 45 addresses, 30 phone numbers, 25 employments, 6 tags) and the
+texts of the welcome and limits pages. The facts the tests rely on are listed
+in the header of `db/demo.sql`.
 
 ## Layout
 
@@ -23,7 +26,7 @@ placeholders until the seed phase D1c). No seed data yet.
 | `db/demo.sql` | the dump: the source of every demo database |
 | `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
-| `src/test/java/demo/` | smoke test on a database built from the dump; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages |
+| `src/test/java/demo/` | smoke test on a database built from the dump; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
 
 ## Framework version
 
