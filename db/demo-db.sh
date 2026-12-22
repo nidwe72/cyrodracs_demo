@@ -68,9 +68,9 @@ cleanup() {
   local d; for d in "${TMP_FOLDERS[@]}"; do rm -rf "$d"; done
 }
 trap cleanup EXIT
-new_tmp() {   # prints a new temporary folder that is removed on exit
-  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
-  TMP_FOLDERS+=("$d"); echo "$d"
+new_tmp() {   # sets NEW_TMP to a new temporary folder that is removed on exit (no subshell)
+  NEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
+  TMP_FOLDERS+=("$NEW_TMP")
 }
 
 usage() {
@@ -152,8 +152,7 @@ build() {
   [ -x "$runner" ] || die "framework runner $runner not found"
   check_runner_version "$fw"
   mkdir -p "$(dirname -- "$target")" || die "cannot create the folder of $target"
-  local tmpdir; tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
-  TMP_FOLDERS+=("$tmpdir")
+  local tmpdir; new_tmp; tmpdir="$NEW_TMP"
   tmpdb="$tmpdir/$(basename -- "$target")"
   sqlite3 -bail "$tmpdb" < "$DUMP" || die "reading the dump failed"
   while :; do
@@ -252,7 +251,7 @@ add_column() {   # $1 = keep | drop | ask
   (cd "$APP" && ./mvnw -q package -DskipTests) || die "the demo build failed"
   jar="$(ls "$APP"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
   [ -n "$jar" ] || die "the build produced no jar"
-  tmpdir="$(new_tmp)"; tmpdb="$tmpdir/demo.db"; log="$tmpdir/backend.log"
+  new_tmp; tmpdir="$NEW_TMP"; tmpdb="$tmpdir/demo.db"; log="$tmpdir/backend.log"
   build "$tmpdb"
   echo "demo-db: starting the backend once with ddl-auto=update on the temporary DB ..."
   java -jar "$jar" --server.port=0 --spring.jpa.hibernate.ddl-auto=update \
