@@ -27,8 +27,8 @@
 -- EditabilityTest, GuideFindingsTest; tLevel5: a UI test (deep menu);
 -- tExpressionProviderList: ListViewExpressionFilterTest,
 -- StoredExpressionsCompileTest; tSearch: SearchableSelectTest; tValidity and
--- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue: a new test
--- of the filter values. The demo's TestConfigurationTests checks the rows themselves.
+-- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue:
+-- FilteredEntitySelectEndToEndTest (pins FB10 and gap 5). The demo's TestConfigurationTests checks the rows themselves.
 
 DELETE FROM app_config_object WHERE id >= 100000;
 
