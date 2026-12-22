@@ -1,0 +1,54 @@
+# cyrodracs demo
+
+A small contact book on the [cyrodracs](https://github.com/nidwe72/cyrodracs)
+framework: the framework's second application next to photracs. It shows the
+framework's main ideas on a domain everybody knows (persons, organisations,
+addresses, phone numbers, countries, tags, employments) and, later, runs the
+framework's own tests without photracs.
+
+Status: first slice "Contacts" in progress. Phase D1a: the backend with the
+seven slice entities and the first database dump (schema and migration
+ledger, no configuration or seed yet).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/main/java/demo/DemoApplication.java` | boot class (`@SpringBootApplication` + `@EnableCyrodracs`) |
+| `src/main/java/demo/model/` | the entities (setting `cyrodracs.app.model-package=demo.model`) |
+| `src/main/resources/application.properties` | port 8091, dev DB `cyrodracs_db/demo.db`, bootstrap `cyrodracs_db/demoBootstrap.db` |
+| `db/demo.sql` | the dump: the source of every demo database |
+| `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it |
+| `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
+| `src/test/java/demo/` | smoke test on a database built from the dump |
+
+## Framework version
+
+`pom.xml` names a released framework from JitPack
+(`com.github.nidwe72:cyrodracs:v0.1.0`), so a clone of this repo alone builds:
+`./mvnw package -DskipTests`. For local work in the workspace,
+`tools/ensure-framework.sh` installs the framework from the sibling
+`../cyrodracs` and writes the git-ignored `.mvn/maven.config` (the private
+switch) that points the build at that install. Never commit the switch.
+
+## Database
+
+The database is not in git; its dump is. `db/demo-db.sh build <db>` reads
+`db/demo.sql` into a new file and applies the framework's migration scripts
+that are newer than the dump (with `../cyrodracs/tools/apply-migrations.sh`,
+backups into a temporary folder). The dev database:
+
+    db/demo-db.sh build ../cyrodracs_db/demo.db
+
+After a change made through the app, write it back with
+`db/demo-db.sh dump ../cyrodracs_db/demo.db` and commit `db/demo.sql`.
+`dump` refuses test rows (ids from 100000) and a sqlite3 version other than
+the pinned one (the dump format changes between versions). The dump is the
+backup: the workspace's backup script does not cover the demo databases.
+
+## Build and test
+
+    ./mvnw test
+
+The tests build a fresh database from the dump into a temporary folder; they
+never touch the dev database.

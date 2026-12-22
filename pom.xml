@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  cyrodracs demo: a small contact book on the cyrodracs framework, the
+  framework's second application next to photracs (playground topic,
+  model v5 section 4). Its own repo, a sibling of the framework repo cyrodracs
+  in the workspace. Like photracs it uses the framework as a jar, never its
+  sources (release rule VM, VH): committed is a released version from JitPack
+  (below), so a clone of this repo alone builds; for local work the
+  git-ignored .mvn/maven.config written by tools/ensure-framework.sh (the
+  private switch) sets cyrodracs.groupId/cyrodracs.version to the jar
+  installed from the sibling ../cyrodracs. The database comes from the dump
+  db/demo.sql (db/demo-db.sh). Build and test: ./mvnw test.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.0.5</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+    <groupId>demo</groupId>
+    <artifactId>cyrodracs-demo</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>cyrodracs demo</name>
+    <description>cyrodracs demo: a contact book on the cyrodracs framework</description>
+    <properties>
+        <java.version>17</java.version>
+        <!-- The released framework (JitPack builds it from the tag vX.Y.Z of
+             github.com/nidwe72/cyrodracs). Same version as the library tag of
+             the demo's web app (decision VN). Overridden locally by
+             .mvn/maven.config (the private switch). -->
+        <cyrodracs.groupId>com.github.nidwe72</cyrodracs.groupId>
+        <cyrodracs.version>v0.1.0</cyrodracs.version>
+    </properties>
+    <repositories>
+        <!-- released framework versions (decision VH = A) -->
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
+    <dependencyManagement>
+        <dependencies>
+            <!-- Same SQLite driver as the framework pins: without this the Boot
+                 parent's managed version would replace the framework's for
+                 this transitive dependency. -->
+            <dependency>
+                <groupId>org.xerial</groupId>
+                <artifactId>sqlite-jdbc</artifactId>
+                <version>3.47.1.0</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+    <dependencies>
+        <!-- The framework: the release from JitPack, or with the private switch
+             the jar installed from ../cyrodracs (tools/ensure-framework.sh) -->
+        <dependency>
+            <groupId>${cyrodracs.groupId}</groupId>
+            <artifactId>cyrodracs</artifactId>
+            <version>${cyrodracs.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- DemoTestDatabase: a fresh DB built from the dump per test run -->
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
