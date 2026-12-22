@@ -86,6 +86,52 @@ class SeedTests {
         assertEquals("a_b, Alex", entityManager.find(Contact.class, 40L).getName());
     }
 
+    /** The stored text of each date converter of the framework (model v5 1.3; dump with 'T', never a space). */
+    static final Map<String, String> ISO_FORMAT = Map.of(
+            "LocalDateConverter", "\\d{4}-\\d{2}-\\d{2}",
+            "LocalTimeConverter", "\\d{2}:\\d{2}(:\\d{2})?",
+            "LocalDateTimeConverter", "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}",
+            "YearMonthConverter", "\\d{4}-\\d{2}");
+
+    /**
+     * The seed format (model v5 1.3, phase D6c): every column of a converted date or time attribute (found on
+     * the entities, {@code @Convert}) holds text in the converter's ISO form or NULL - a date-time with a
+     * space instead of the 'T' could not be read and would break the whole list - and every row of every
+     * entity type reads through the entities.
+     */
+    @Test
+    void theSeedFormatOfEveryDateColumnIsIsoText() throws Exception {
+        List<String> columns = new ArrayList<>();
+        List<String> wrong = new ArrayList<>();
+        for (var type : entityManager.getMetamodel().getEntities()) {
+            Class<?> cls = type.getJavaType();
+            String table = cls.getAnnotation(jakarta.persistence.Table.class).name();
+            for (java.lang.reflect.Field f : cls.getDeclaredFields()) {
+                jakarta.persistence.Convert convert = f.getAnnotation(jakarta.persistence.Convert.class);
+                if (convert == null) continue;
+                String format = ISO_FORMAT.get(convert.converter().getSimpleName());
+                assertNotNull(format, cls.getSimpleName() + "." + f.getName() + ": converter "
+                        + convert.converter().getSimpleName());
+                String column = f.getAnnotation(jakarta.persistence.Column.class).name();
+                columns.add(table.toLowerCase() + "." + column);
+                for (Object o : entityManager.createNativeQuery("select id || ' ' || typeof(" + column + ") || ' ' || "
+                        + column + " from " + table + " where " + column + " is not null").getResultList()) {
+                    String[] parts = String.valueOf(o).split(" ", 3);
+                    if (!"text".equals(parts[1]) || !parts[2].matches(format)) {
+                        wrong.add(table + "." + column + " row " + parts[0] + ": " + parts[1] + " '" + parts[2] + "'");
+                    }
+                }
+            }
+            // every row reads through the entity (the converters parse every value)
+            assertDoesNotThrow(() -> entityManager.createQuery("select e from " + cls.getSimpleName() + " e", cls)
+                    .getResultList(), cls.getSimpleName());
+        }
+        assertEquals(List.of(), wrong, "date columns not in ISO text");
+        assertEquals(List.of("contact.birth_date", "contact.created_at", "employment.from_month",
+                "employment.to_month", "event.end_time", "event.event_date", "event.start_time",
+                "registration.registered_at"), columns.stream().sorted().toList());
+    }
+
     @Test
     void theEventSeedAndTheContactDatesReadThroughTheEntities() {
         LocalDate today = LocalDate.now();

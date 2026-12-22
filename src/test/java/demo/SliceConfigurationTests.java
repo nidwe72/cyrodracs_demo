@@ -325,6 +325,38 @@ class SliceConfigurationTests {
         assertEquals(Map.of("code", "Invalid value"), country);
     }
 
+    /**
+     * partOfNoCycle (model v5 2.3, phase D6c) keeps reference circles out of the data (labels follow every
+     * reference with no stop: framework bug F1, gap 17). Seed: 2 Chess Club Linz is part of 1 Austrian Chess
+     * Federation; 6 Hiking Group Salzburg is part of 5, which is part of 4 Alpine Hiking Association.
+     */
+    @Test
+    void partOfNoCycleRefusesACircle() {
+        // A -> B -> A: the federation would become part of its own member
+        assertEquals(Map.of("partOf", "This would make a circle: Chess Club Linz is already part of this organisation."),
+                check("contactForm", 1L, Map.of("kind", "ORGANISATION", "organisation", "Austrian Chess Federation",
+                        "partOf", 2L)));
+        // A -> C -> B -> A over three steps
+        assertEquals(Map.of("partOf", "This would make a circle: Hiking Group Salzburg is already part of this organisation."),
+                check("contactForm", 4L, Map.of("kind", "ORGANISATION", "organisation", "Alpine Hiking Association",
+                        "partOf", 6L)));
+        // the save refuses it too, and nothing changes
+        DataFormData data = new DataFormData();
+        data.setDataFormCode("contactForm");
+        data.setEntityId(1L);
+        data.setValues(new HashMap<>(Map.of("kind", "ORGANISATION", "organisation", "Austrian Chess Federation",
+                "partOf", 2L)));
+        RuntimeException e = assertThrows(RuntimeException.class, () -> saveService.save(data));
+        assertTrue(e.getMessage().contains("This would make a circle"), e.getMessage());
+        entityManager.clear();
+        assertNull(entityManager.find(demo.model.Contact.class, 1L).getPartOf(), "the federation is part of nothing");
+        // no circle: Chess Club Graz may join the hiking chain, a new organisation may join anything
+        assertEquals(Map.of(), check("contactForm", 3L, Map.of("kind", "ORGANISATION",
+                "organisation", "Chess Club Graz", "partOf", 6L)));
+        assertEquals(Map.of(), check("contactForm", null, Map.of("kind", "ORGANISATION",
+                "organisation", "New club", "partOf", 2L)));
+    }
+
     /** The messages of a form check without saving, by element. */
     private Map<String, String> check(String form, Long id, Map<String, Object> values) {
         DataFormData data = new DataFormData();
