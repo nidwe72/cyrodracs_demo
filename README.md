@@ -6,7 +6,8 @@ framework's main ideas on a domain everybody knows (persons, organisations,
 addresses, phone numbers, countries, tags, employments) and, later, runs the
 framework's own tests without photracs.
 
-Status: first slice "Contacts" in progress. Phase D1a: the backend with the
+Status: built (playground chain D1a–D10 done 2026-12-22, local; nothing
+pushed yet). Phase D1a: the backend with the
 seven slice entities and the first database dump (schema and migration
 ledger). Phase D1b: the slice's configuration in the dump: 7 forms, 16
 entity providers, 4 renderers, 19 expressions and the menu (groups Contacts
@@ -30,7 +31,9 @@ the UI testkit `cyrodracs-testkit`. Phase D9a: the demo's browser tests in
 framework gate `full`. Phase D9b: the form widgets only a browser shows
 (check boxes, toggle, slider, rating, date, time and date-time pickers) and
 the limits page, which since then names a 19th gap: the menu shows five
-levels.
+levels. Phase D10: the clean-up (photracs holds no framework test any
+more; open points for after the playground are listed in the framework's
+spec `frameworkSeparation.md`, "Open after the playground").
 
 ## Layout
 
