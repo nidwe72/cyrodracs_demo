@@ -14,7 +14,9 @@ with its filter examples and Master data; the welcome and limits pages).
 Phase D1c: the hand-written seed (all 249 ISO countries, 10 organisations,
 30 persons, 45 addresses, 30 phone numbers, 25 employments, 6 tags) and the
 texts of the welcome and limits pages. The facts the tests rely on are listed
-in the header of `db/demo.sql`.
+in the header of `db/demo.sql`. Phase D1d: the web app (sibling repo
+`cyrodracs_demo_frontend`, on the library tag v0.1.0 with a committed lock)
+and `dev-app.sh`, which runs the demo next to photracs.
 
 ## Layout
 
@@ -25,6 +27,7 @@ in the header of `db/demo.sql`.
 | `src/main/resources/application.properties` | port 8091, dev DB `cyrodracs_db/demo.db`, bootstrap `cyrodracs_db/demoBootstrap.db` |
 | `db/demo.sql` | the dump: the source of every demo database |
 | `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it |
+| `dev-app.sh` | the demo app in one command: backend on 8091, web app on 8384 (`start`, `status`, `stop`, `reset`, `dump`) |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
 | `src/test/java/demo/` | smoke test on a database built from the dump; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
 
@@ -36,6 +39,20 @@ in the header of `db/demo.sql`.
 `tools/ensure-framework.sh` installs the framework from the sibling
 `../cyrodracs` and writes the git-ignored `.mvn/maven.config` (the private
 switch) that points the build at that install. Never commit the switch.
+
+## Running
+
+    ./dev-app.sh start      # backend on 8091, web app on http://localhost:8384
+
+`start` builds `../cyrodracs_db/demo.db` from the dump when it is missing,
+installs the framework from `../cyrodracs` when it changed
+(`tools/ensure-framework.sh`), builds the backend jar and the web app
+(`../cyrodracs_demo_frontend` on the library's working copy
+`../cyrodracs_frontend`) only when their code changed, and serves both. It
+runs next to photracs' dev app (8090 / 8383) and never touches those ports.
+`status` shows what runs, `stop` stops both, `reset` builds `demo.db` again
+from the dump (restarting the backend if it ran), `dump` writes the dump back
+from `demo.db`. The web app shows the backend's name `cyrodracs demo`.
 
 ## Database
 
