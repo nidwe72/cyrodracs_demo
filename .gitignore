@@ -12,3 +12,8 @@ __pycache__/
 .mvn/maven.config
 # the candidate dump of db/demo-db.sh add-column, kept or dropped
 db/demo.sql.new
+# the browser tests (ui-tests/, phase D9a): their own private switch (written
+# by tools/ensure-framework.sh, never committed), run folders and build cache
+# of ui-tests/run.sh
+ui-tests/.mvn/maven.config
+ui-tests/artifacts/

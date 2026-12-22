@@ -25,7 +25,9 @@ and the contact's `birthDate` and `createdAt` (ISO text) in the dump through
 examples, 20 lists) and the rest of the seed (4 event series, 8 events, 40
 registrations, birth dates and creation times). Phase D8b: the demo on
 framework 0.3.0 (web app on library tag v0.3.0), the release that brings
-the UI testkit `cyrodracs-testkit`.
+the UI testkit `cyrodracs-testkit`. Phase D9a: the demo's browser tests in
+`ui-tests/` on that testkit (app loads, the walk-through), run by the
+framework gate `full`.
 
 ## Layout
 
@@ -40,6 +42,7 @@ the UI testkit `cyrodracs-testkit`.
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
 | `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages, `partOfNoCycle` refuses a circle, a new record of every new form saves and its dates come back as ISO text; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the seed format (every converted date column ISO text), the welcome and limits texts; `TestConfigurationTests`: the test-only configuration (below) |
 | `src/test/java/sciens/cyrodracs/`, `src/test/java/sciens/enablecheck/` | the framework's own Spring tests on the demo's model (moved here from photracs, playground phases D6a–D7e): the test-only boot class `CyrodracsTestApplication`; so far `AppInfoQueryTest`, `ExpressionImportsQueryTest`, `SchemaFrameworkOnlyTest`, `EnableCyrodracsAloneTest` and the framework halves of the nine split classes (`EnableCyrodracsTest`, `EntityTypeRegistryTest`, `EntityTypeNamesQueryTest`, `FrontendOperationsTest` on `cyrodracs_frontend` + `cyrodracs_demo_frontend`, `MigrationsAppliedTest`, `SchemaDriftTest` and `SeederTypesMatchSnapshotTest` against the dump, `StoredExpressionsCompileTest`, `TestDatabaseSessionTest`); photracs keeps an app-side guard of each in `photracs.guards`; since D6c the new tests of the demo: `UniqueConstraintSaveTest` (the four unique constraints, pending duplicates), `DateRoundTripTest` (form, list, filter), `NewRecordDefaultsTest` (pins gap 11), `ConfigIssueCodesTest` (pins FB11); since D7a the first batch of the framework tests photracs ran on the camera model, rewritten on the demo's forms: `CompileCheckServiceTest`, `ConfigEditorBackendTest`, `ConfigSafetyNetTest`, `EntityTypeNameCheckTest`, `GuideFindingsTest`; since D7b the second batch (form values and rules): `FormValuesEndToEndTest`, `EditabilityTest`, `ValidityRuleTest`, `VisibilityEvaluationEndToEndTest`, `YearPickerTypeTest`, `EnumOptionsTest`; since D7c the third batch (grids and parent references, on the real tables of `contactForm`, `eventSeriesForm`, `eventForm`, `addressForm` and `countryForm`): `GridSurfaceResolverTest`, `GridDataEndToEndTest`, `GridRowFormTest`, `ParentReferenceTest`, `PendingChildrenSaveTest` (a new series with pending events and their pending registrations, three levels), `ReadOnlyGridTest`; since D7d the fourth batch (selects and pickers): `FilteredEntitySelectEndToEndTest` (`employmentForm`'s fixed-filter and filtered selects, the SCALAR_VALUE and LIST_VALUE filter values of `tFilterValues` / `tListValue`, pinning FB10 and gap 5), `LockedSelectEvaluationTest` (`employmentForm` with the employer locked), `SearchableSelectTest` (`tSearch`), `PickerCandidatesEndToEndTest` (column pickers of `contactForm.staff` and `contactForm.registrations`); since D7e the fifth and last batch (lists, delete guard, dotted paths): `ListFilterAndSortTest` (the lists and filter examples: every filter operator, both groups, shown-text sorting), `ListViewExpressionFilterTest` (`tExpressionProviderList`), `EnumValuesServiceTest` (the `type` column of `employments`), `DeleteGuardTest` (contacts, countries, the grids `addresses` and `phones`), `ViewNodeAllowAddTest` (the filtered lists), `PendingDotPathResolverServiceTest` (pending rows of `contactForm.staff` and of registrations) (photracs deleted its copies and keeps the photo app's data they checked in `photracs.guards.PhotoAppDataTest`) |
+| `ui-tests/` | the browser tests (Playwright on the framework's testkit `cyrodracs-testkit`, own `pom.xml` and private switch `ui-tests/.mvn/maven.config`, package `demo.tests.ui`): `AppLoadsTest`, `WalkThroughTest`; `ui-tests/run.sh` runs them on 8191/8292 against a database built fresh from the dump |
 | `src/test/resources/test-config.sql` | the test-only configuration (forms `tFields`, `tSearch`, `tValidity`, `tLockedPrice`, `tFilterValues`, `tListValue`, menu group "Framework tests"; ids from 100000), applied to the test database only (surefire setting `test.config.sql`) |
 
 ## Framework version
@@ -51,7 +54,8 @@ so a clone of this repo alone builds:
 `./mvnw package -DskipTests`. For local work in the workspace,
 `tools/ensure-framework.sh` installs the framework from the sibling
 `../cyrodracs` and writes the git-ignored `.mvn/maven.config` (the private
-switch) that points the build at that install. Never commit the switch.
+switch) that points the build at that install, and the same switch for the
+browser tests, `ui-tests/.mvn/maven.config`. Never commit the switches.
 
 ## Running
 
@@ -102,3 +106,15 @@ framework's `TestDatabaseSession`, registered in
 from the surefire setting `test.db.build`) and apply the test-only
 configuration `src/test/resources/test-config.sql` to it (`test.config.sql`);
 they never touch the dev database.
+
+Browser tests (Playwright, headless; a Maven project of their own, so
+`./mvnw test` never starts a browser):
+
+    ui-tests/run.sh                     # all, with a short summary
+    ui-tests/run.sh -- WalkThroughTest  # one class; --help for the options
+
+`run.sh` builds the demo jar and the web app (`../cyrodracs_demo_frontend`
+on `../cyrodracs_frontend`, test IDs on) when their code changed, builds a
+fresh database from the dump (`db/demo-db.sh build`) with the test-only
+configuration, starts the backend on 8191 and the web app on 8292, runs the
+tests and stops both. Logs, screenshots and traces: `ui-tests/artifacts/<run>/`.
