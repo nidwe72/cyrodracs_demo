@@ -28,11 +28,14 @@
     <properties>
         <java.version>17</java.version>
         <!-- The released framework (JitPack builds it from the tag vX.Y.Z of
-             github.com/nidwe72/cyrodracs). Same version as the library tag of
-             the demo's web app (decision VN). Overridden locally by
-             .mvn/maven.config (the private switch). -->
-        <cyrodracs.groupId>com.github.nidwe72</cyrodracs.groupId>
-        <cyrodracs.version>v0.1.0</cyrodracs.version>
+             github.com/nidwe72/cyrodracs; from v0.2.0 a reactor, so the
+             artifacts cyrodracs and cyrodracs-test-support come under the
+             group com.github.nidwe72.cyrodracs). Same version as the library
+             tag of the demo's web app (decision VN, checked by the framework
+             gate). Overridden locally by .mvn/maven.config (the private
+             switch: group sciens, the version of ../cyrodracs/pom.xml). -->
+        <cyrodracs.groupId>com.github.nidwe72.cyrodracs</cyrodracs.groupId>
+        <cyrodracs.version>v0.2.0</cyrodracs.version>
     </properties>
     <repositories>
         <!-- released framework versions (decision VH = A) -->
@@ -68,9 +71,14 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- DemoTestDatabase: a fresh DB built from the dump per test run -->
-            <groupId>org.junit.platform</groupId>
-            <artifactId>junit-platform-launcher</artifactId>
+            <!-- The framework's test support (playground phase D4a, model v5
+                 4.5): TestDatabaseSession (registered as listener in
+                 src/test/resources/META-INF/services; inputs below in the
+                 surefire configuration), Workspace, FrameworkSwitchOnCheck.
+                 Brings the JUnit launcher API with it. -->
+            <groupId>${cyrodracs.groupId}</groupId>
+            <artifactId>cyrodracs-test-support</artifactId>
+            <version>${cyrodracs.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -80,6 +88,20 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <!-- The test database of TestDatabaseSession (model v5 4.3, 5.2):
+                     built per test run from the dump by db/demo-db.sh into a
+                     temporary folder; the dump and the dev DB are never
+                     written. The command runs in the demo folder (surefire's
+                     working directory). The demo has no test configuration yet. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <test.db.build>db/demo-db.sh build {db}</test.db.build>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>

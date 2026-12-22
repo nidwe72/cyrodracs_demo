@@ -10,6 +10,21 @@
 #                              apply the framework V scripts newer than the dump
 #   db/demo-db.sh dump <db>    write the dump back from <db> (keeps the header);
 #                              refuses test rows (id >= 100000)
+#   db/demo-db.sh add-column [--keep|--drop]
+#                              new entities or attributes into the dump (model
+#                              v5 5.5, decision QD = A): builds a temporary DB
+#                              from the dump, starts the demo backend on it once
+#                              with ddl-auto=update (Hibernate adds the new
+#                              tables and columns, the seeder their
+#                              configuration types), adds the unique indexes of
+#                              @UniqueConstraint that Hibernate's update does not
+#                              create in SQLite, dumps it to db/demo.sql.new and
+#                              shows the diff. Keep it (replaces db/demo.sql) or
+#                              drop it: --keep / --drop, else asked on a
+#                              terminal, else db/demo.sql.new stays for a look.
+#                              Never renames or removes a column. Runs
+#                              tools/ensure-framework.sh (the private switch) and
+#                              builds the demo jar (./mvnw package -DskipTests).
 #
 # build, step by step (model v5 5.2):
 #   1. sqlite3 <new db> < demo.sql (into a temporary file, moved into place
@@ -32,7 +47,8 @@
 # DEMO_DB_ANY_SQLITE=1), build only warns.
 # Environment: CYRODRACS_WORKSPACE (else the workspace is found by walking up
 # to the folder that holds cyrodracs_db/).
-# Exit: 0 ok, 1 usage or a refused dump, 2 a step failed.
+# Exit: 0 ok (add-column: kept, dropped or left for a look), 1 usage or a
+# refused dump, 2 a step failed.
 set -uo pipefail
 
 SQLITE_PIN="3.41.2"
@@ -43,6 +59,19 @@ APP="$(dirname "$HERE")"           # cyrodracs_demo
 DUMP="$HERE/demo.sql"
 
 die() { echo "demo-db: $1" >&2; exit "${2:-2}"; }
+
+# temporary folders and processes, removed / stopped on exit
+TMP_FOLDERS=()
+BACKEND_PID=""
+cleanup() {
+  [ -n "$BACKEND_PID" ] && kill "$BACKEND_PID" 2>/dev/null && wait "$BACKEND_PID" 2>/dev/null
+  local d; for d in "${TMP_FOLDERS[@]}"; do rm -rf "$d"; done
+}
+trap cleanup EXIT
+new_tmp() {   # prints a new temporary folder that is removed on exit
+  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
+  TMP_FOLDERS+=("$d"); echo "$d"
+}
 
 usage() {
   sed -n '2,/^set -uo/p' "${BASH_SOURCE[0]}" | grep '^#' | sed 's/^# \{0,1\}//' >&2
@@ -123,9 +152,8 @@ build() {
   [ -x "$runner" ] || die "framework runner $runner not found"
   check_runner_version "$fw"
   mkdir -p "$(dirname -- "$target")" || die "cannot create the folder of $target"
-  TMP_FOLDER="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
-  trap 'rm -rf "$TMP_FOLDER"' EXIT
-  local tmpdir="$TMP_FOLDER"
+  local tmpdir; tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/demo-db.XXXXXX")" || die "no temporary folder"
+  TMP_FOLDERS+=("$tmpdir")
   tmpdb="$tmpdir/$(basename -- "$target")"
   sqlite3 -bail "$tmpdb" < "$DUMP" || die "reading the dump failed"
   while :; do
@@ -153,8 +181,8 @@ build() {
   echo "demo-db: built $target from $(basename "$DUMP")"
 }
 
-dump() {
-  local source="$1" tables t n header body
+dump() {   # $1 = database, $2 = output file (default: the dump itself)
+  local source="$1" out="${2:-$DUMP}" tables t n header body
   [ -f "$source" ] || die "database $source not found" 1
   check_sqlite refuse
   # test rows (the test configuration uses ids >= 100000) never go into the dump
@@ -171,13 +199,109 @@ dump() {
     printf '%s\n' "-- sqlite3: $(sqlite_version) (dump made with this version; db/demo-db.sh pins it)"
     [ -n "$header" ] && printf '%s\n' "$header"
     printf '%s\n' "$body"
-  } > "$DUMP.tmp" && mv -f "$DUMP.tmp" "$DUMP" || die "cannot write $DUMP"
-  echo "demo-db: wrote $DUMP from $source"
+  } > "$out.tmp" && mv -f "$out.tmp" "$out" || die "cannot write $out"
+  echo "demo-db: wrote $out from $source"
 }
 
-[ $# -eq 2 ] || usage
-case "$1" in
-  build) build "$2" ;;
-  dump)  dump "$2" ;;
-  *)     usage ;;
+# The unique constraints of the entities (@UniqueConstraint in src/main/java)
+# that the database lacks, as CREATE UNIQUE INDEX statements: Hibernate's
+# ddl-auto=update creates them neither for new tables nor for new columns in
+# SQLite (phase D1a). The index name is the constraint's name, so every
+# constraint needs one (and explicit column names, model v5 1.3).
+missing_unique_indexes() {   # $1 = database
+  python3 - "$APP/src/main/java" "$1" <<'PY'
+import re, sqlite3, sys
+from pathlib import Path
+src, db = Path(sys.argv[1]), sys.argv[2]
+con = sqlite3.connect(db)
+have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+tables = {r[0].lower() for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+uc = re.compile(r'@UniqueConstraint\s*\(([^)]*)\)', re.S)
+bad = 0
+for f in sorted(src.rglob("*.java")):
+    text = f.read_text(encoding="utf-8")
+    if "@UniqueConstraint" not in text:
+        continue
+    t = re.search(r'@Table\s*\(\s*name\s*=\s*"([^"]+)"', text)
+    for m in uc.finditer(text):
+        name = re.search(r'name\s*=\s*"([^"]+)"', m.group(1))
+        c = re.search(r'columnNames\s*=\s*\{([^}]*)\}', m.group(1)) or re.search(r'columnNames\s*=\s*("[^"]+")', m.group(1))
+        cols = re.findall(r'"([^"]+)"', c.group(1)) if c else []
+        if not t or not name or not cols:
+            print(f"demo-db: {f.name}: a @UniqueConstraint without table name, name or columnNames", file=sys.stderr)
+            bad = 1
+            continue
+        table = t.group(1).lower()
+        if table not in tables:
+            print(f"demo-db: {f.name}: table {table} not in the database", file=sys.stderr)
+            bad = 1
+            continue
+        if name.group(1) not in have:
+            print(f"CREATE UNIQUE INDEX {name.group(1)} ON {table} ({', '.join(cols)});")
+sys.exit(bad)
+PY
+}
+
+add_column() {   # $1 = keep | drop | ask
+  local choice="$1" ws tmpdir tmpdb jar log ready=0 sql candidate="$DUMP.new"
+  check_sqlite refuse
+  ws="$(find_workspace)" || exit 2
+  # the backend runs on the framework of ../cyrodracs (the private switch)
+  "$APP/tools/ensure-framework.sh" || die "framework install failed"
+  echo "demo-db: building the demo jar (./mvnw package -DskipTests) ..."
+  (cd "$APP" && ./mvnw -q package -DskipTests) || die "the demo build failed"
+  jar="$(ls "$APP"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
+  [ -n "$jar" ] || die "the build produced no jar"
+  tmpdir="$(new_tmp)"; tmpdb="$tmpdir/demo.db"; log="$tmpdir/backend.log"
+  build "$tmpdb"
+  echo "demo-db: starting the backend once with ddl-auto=update on the temporary DB ..."
+  java -jar "$jar" --server.port=0 --spring.jpa.hibernate.ddl-auto=update \
+    "--app.default-db.url=jdbc:sqlite:$tmpdb" "--app.bootstrap.path=$tmpdir/bootstrap.db" \
+    > "$log" 2>&1 < /dev/null &
+  BACKEND_PID=$!
+  for _ in $(seq 1 180); do
+    grep -q 'Started DemoApplication' "$log" && { ready=1; break; }
+    kill -0 "$BACKEND_PID" 2>/dev/null || break
+    sleep 1
+  done
+  kill "$BACKEND_PID" 2>/dev/null; wait "$BACKEND_PID" 2>/dev/null; BACKEND_PID=""
+  [ $ready = 1 ] || { tail -40 "$log" >&2; die "the backend did not start on the temporary DB (log above)"; }
+  sql="$(missing_unique_indexes "$tmpdb")" || die "reading the @UniqueConstraint annotations failed"
+  if [ -n "$sql" ]; then
+    echo "demo-db: unique indexes Hibernate did not create:"; printf '%s\n' "$sql" | sed 's/^/  /'
+    sqlite3 -bail "$tmpdb" "$sql" || die "creating the unique indexes failed"
+  fi
+  dump "$tmpdb" "$candidate"
+  if cmp -s "$DUMP" "$candidate"; then
+    rm -f "$candidate"; echo "demo-db: nothing changed"; return 0
+  fi
+  diff -u "$DUMP" "$candidate"
+  if [ "$choice" = ask ]; then
+    if [ -t 0 ]; then
+      local answer; read -r -p "Keep this dump (replaces db/demo.sql)? [y/N] " answer
+      case "$answer" in y|Y|yes) choice=keep ;; *) choice=drop ;; esac
+    else
+      echo "demo-db: left $candidate for a look; keep it with mv, or run again with --keep / --drop"
+      return 0
+    fi
+  fi
+  if [ "$choice" = keep ]; then
+    mv -f "$candidate" "$DUMP" || die "cannot replace $DUMP"
+    echo "demo-db: kept: $DUMP replaced (review it with git diff, then commit)"
+  else
+    rm -f "$candidate"; echo "demo-db: dropped"
+  fi
+}
+
+case "${1:-}" in
+  build) [ $# -eq 2 ] || usage; build "$2" ;;
+  dump)  [ $# -eq 2 ] || usage; dump "$2" ;;
+  add-column)
+    case "$#:${2:-}" in
+      1:)       add_column ask ;;
+      2:--keep) add_column keep ;;
+      2:--drop) add_column drop ;;
+      *)        usage ;;
+    esac ;;
+  *) usage ;;
 esac

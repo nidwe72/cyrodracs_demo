@@ -15,8 +15,12 @@ Phase D1c: the hand-written seed (all 249 ISO countries, 10 organisations,
 30 persons, 45 addresses, 30 phone numbers, 25 employments, 6 tags) and the
 texts of the welcome and limits pages. The facts the tests rely on are listed
 in the header of `db/demo.sql`. Phase D1d: the web app (sibling repo
-`cyrodracs_demo_frontend`, on the library tag v0.1.0 with a committed lock)
-and `dev-app.sh`, which runs the demo next to photracs.
+`cyrodracs_demo_frontend`, on a library tag with a committed lock)
+and `dev-app.sh`, which runs the demo next to photracs. Phase D4a: the
+demo on framework 0.2.0 (web app on library tag v0.2.0) with the framework's
+test support; the event entities (`EventSeries`, `Event`, `Registration`)
+and the contact's `birthDate` and `createdAt` (ISO text) in the dump through
+`db/demo-db.sh add-column`; their forms, menu and seed follow in D4b.
 
 ## Layout
 
@@ -26,15 +30,17 @@ and `dev-app.sh`, which runs the demo next to photracs.
 | `src/main/java/demo/model/` | the entities (setting `cyrodracs.app.model-package=demo.model`) |
 | `src/main/resources/application.properties` | port 8091, dev DB `cyrodracs_db/demo.db`, bootstrap `cyrodracs_db/demoBootstrap.db` |
 | `db/demo.sql` | the dump: the source of every demo database |
-| `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it |
+| `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it, `add-column` for new entities and attributes |
 | `dev-app.sh` | the demo app in one command: backend on 8091, web app on 8384 (`start`, `status`, `stop`, `reset`, `dump`) |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
-| `src/test/java/demo/` | smoke test on a database built from the dump; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
+| `src/test/java/demo/` | smoke test on a database built from the dump (the framework's `TestDatabaseSession`, `test.db.build` in `pom.xml`): switch-on check, unique indexes, dates stored as ISO text; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages; `SeedTests`: the seed's rows per list, the delete guard on Austria, the seed read through the entities, the welcome and limits texts |
 
 ## Framework version
 
 `pom.xml` names a released framework from JitPack
-(`com.github.nidwe72:cyrodracs:v0.1.0`), so a clone of this repo alone builds:
+(`com.github.nidwe72.cyrodracs:cyrodracs:v0.2.0`, for the tests also
+`cyrodracs-test-support`; up to v0.1.0 the group was `com.github.nidwe72`),
+so a clone of this repo alone builds:
 `./mvnw package -DskipTests`. For local work in the workspace,
 `tools/ensure-framework.sh` installs the framework from the sibling
 `../cyrodracs` and writes the git-ignored `.mvn/maven.config` (the private
@@ -69,9 +75,21 @@ After a change made through the app, write it back with
 the pinned one (the dump format changes between versions). The dump is the
 backup: the workspace's backup script does not cover the demo databases.
 
+A new entity or attribute needs its table or column in the dump:
+
+    db/demo-db.sh add-column            # shows the diff, asks (or --keep / --drop)
+
+It builds a temporary database from the dump, starts the backend on it once
+with `ddl-auto=update` (new tables and columns), adds the unique indexes of
+`@UniqueConstraint` that Hibernate leaves out in SQLite, dumps it to
+`db/demo.sql.new` and shows the diff. It never renames or removes a column.
+Then update the dump's header and run `./dev-app.sh reset`.
+
 ## Build and test
 
     ./mvnw test
 
-The tests build a fresh database from the dump into a temporary folder; they
-never touch the dev database.
+The tests build a fresh database from the dump into a temporary folder (the
+framework's `TestDatabaseSession`, registered in
+`src/test/resources/META-INF/services/`, runs `db/demo-db.sh build {db}`
+from the surefire setting `test.db.build`); they never touch the dev database.

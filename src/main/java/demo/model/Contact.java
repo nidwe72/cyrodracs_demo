@@ -1,11 +1,17 @@
 package demo.model;
 
 import jakarta.persistence.*;
+import sciens.cyrodracs.appconfig.value.LocalDateConverter;
+import sciens.cyrodracs.appconfig.value.LocalDateTimeConverter;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
  * A person or an organisation; {@link #kind} says which (model v5, 1.1).
- * Slice "Contacts" (model v5 4.8): {@code birthDate} and {@code createdAt}
- * come with framework 0.2.0 (date converters).
+ * {@code birthDate} and {@code createdAt} came with framework 0.2.0 (its ISO
+ * date converters, decision QT = A; phase D4a).
  */
 @Entity
 @Table(name = "CONTACT")
@@ -35,6 +41,11 @@ public class Contact {
     /** Person only. */
     @Column(name = "last_name")
     private String lastName;
+
+    /** Person only; not in the future (a rule of the form). ISO text {@code 1990-04-01}. */
+    @Convert(converter = LocalDateConverter.class)
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
 
     /** Person only. */
     @ManyToOne
@@ -74,11 +85,31 @@ public class Contact {
     @Column(name = "note", length = 2000)
     private String note;
 
-    /** The stored display name from kind and name parts (decision QN = A). */
-    @PrePersist
+    /**
+     * When the contact was created: read-only, set once before the first save
+     * ({@link #beforeFirstSave()}), whole seconds. ISO text {@code 2026-06-01T18:30:00}.
+     */
+    @Convert(converter = LocalDateTimeConverter.class)
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    /** The stored display name from kind and name parts (decision QN = A), before every update. */
     @PreUpdate
     void fillName() {
         name = displayName();
+    }
+
+    /**
+     * Before the first save: the display name, and createdAt cut to whole
+     * seconds (a value already set is kept). JPA allows one callback per event
+     * and class, so this one does both.
+     */
+    @PrePersist
+    void beforeFirstSave() {
+        fillName();
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        }
     }
 
     /** "Berger, Anna" for a person, the organisation name for an organisation; null when empty. */
@@ -111,6 +142,9 @@ public class Contact {
     public String getLastName() { return lastName; }
     public void setLastName(String lastName) { this.lastName = lastName; }
 
+    public LocalDate getBirthDate() { return birthDate; }
+    public void setBirthDate(LocalDate birthDate) { this.birthDate = birthDate; }
+
     public Country getNationality() { return nationality; }
     public void setNationality(Country nationality) { this.nationality = nationality; }
 
@@ -140,4 +174,7 @@ public class Contact {
 
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

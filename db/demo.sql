@@ -6,7 +6,10 @@
 -- ddl-auto=update), the framework's tables, the configuration types of
 -- AppConfigTypeSeeder, the migration ledger (V0000-V0006, V0016, V0067; the
 -- V0067 row by hand, model v5 5.3) and the unique index of CONTACT_2_TAG
--- (Hibernate's update does not create it in SQLite).
+-- (Hibernate's update does not create it in SQLite). Since phase D4a (framework
+-- 0.2.0, db/demo-db.sh add-column): EVENT_SERIES, EVENT, REGISTRATION with their
+-- unique indexes, CONTACT.birth_date and CONTACT.created_at (ISO text; empty in
+-- the seed until D4b) - all 10 entities of model v5.
 -- Configuration: the slice "Contacts" (phase D1b; playground model v5 2.1-2.5, 4.8):
 -- 7 forms, 16 providers, 4 renderers, 19 expressions (12 snippets, 7 classes), the
 -- menu (welcome and limits pages as placeholders, groups Contacts with Filter
@@ -1261,47 +1264,47 @@ INSERT INTO app_config_type VALUES(67,'InjectableBaseClass',0,1,'baseClass','sci
 INSERT INTO app_config_type VALUES(68,'ExpressionDescription',0,0,'description','java.lang.String',64);
 CREATE TABLE app_user (id integer, created_at timestamp not null, display_name varchar(255) not null, updated_at timestamp not null, username varchar(255) not null unique, primary key (id));
 INSERT INTO app_user VALUES(1,1797904326129,'Default User',1797904326129,'default');
-CREATE TABLE contact (id integer, active boolean, closed_year integer, email varchar(255), first_name varchar(255), founded_year integer, kind varchar(255) not null check ((kind in ('PERSON','ORGANISATION'))), last_name varchar(255), name varchar(255), newsletter boolean, note varchar(2000), organisation_name varchar(255), website varchar(255), nationality_id bigint, part_of_id bigint, primary key (id));
-INSERT INTO contact VALUES(1,1,NULL,'office@chess-federation.example.at',NULL,1920,'ORGANISATION',NULL,'Austrian Chess Federation',1,'Umbrella of the chess clubs','Austrian Chess Federation','https://chess.example.at',NULL,NULL);
-INSERT INTO contact VALUES(2,1,NULL,'info@schach-linz.example.at',NULL,1921,'ORGANISATION',NULL,'Chess Club Linz',1,NULL,'Chess Club Linz','https://schach-linz.example.at',NULL,1);
-INSERT INTO contact VALUES(3,1,NULL,NULL,NULL,1898,'ORGANISATION',NULL,'Chess Club Graz',0,'Older than its federation','Chess Club Graz',NULL,NULL,1);
-INSERT INTO contact VALUES(4,1,NULL,'contact@alpine.example.org',NULL,1862,'ORGANISATION',NULL,'Alpine Hiking Association',1,NULL,'Alpine Hiking Association','https://alpine.example.org',NULL,NULL);
-INSERT INTO contact VALUES(5,1,NULL,'ibk@alpine.example.org',NULL,1869,'ORGANISATION',NULL,'Hiking Group Innsbruck',0,NULL,'Hiking Group Innsbruck',NULL,NULL,4);
-INSERT INTO contact VALUES(6,0,NULL,'salzburg@alpine.example.org',NULL,1955,'ORGANISATION',NULL,'Hiking Group Salzburg',0,'Part of Innsbruck, so a chain of three','Hiking Group Salzburg',NULL,NULL,5);
-INSERT INTO contact VALUES(7,1,NULL,'office@berger-soehne.example.at',NULL,1887,'ORGANISATION',NULL,'Berger & Söhne',0,'Family firm: the name has an ampersand','Berger & Söhne','https://berger-soehne.example.at',NULL,NULL);
-INSERT INTO contact VALUES(8,1,NULL,'hello@oneill.example.ie',NULL,2004,'ORGANISATION',NULL,'O''Neill Consulting',1,'The name has an apostrophe','O''Neill Consulting','https://oneill.example.ie',NULL,NULL);
-INSERT INTO contact VALUES(9,1,NULL,'jobs@donau-software.example.at',NULL,2011,'ORGANISATION',NULL,'Donau Software GmbH',0,NULL,'Donau Software GmbH','https://donau-software.example.at',NULL,NULL);
-INSERT INTO contact VALUES(10,1,2023,'redaktion@nordlicht.example.de',NULL,1995,'ORGANISATION',NULL,'Nordlicht Media AG',1,'Closed in 2023','Nordlicht Media AG','https://nordlicht.example.de',NULL,NULL);
-INSERT INTO contact VALUES(11,1,NULL,'anna.berger@example.at','Anna',NULL,'PERSON','Berger','Berger, Anna',1,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(12,1,NULL,'karl.berger@example.at','Karl',NULL,'PERSON','Berger','Berger, Karl',0,'Senior partner of Berger & Söhne',NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(13,1,NULL,'lena.huber@example.at','Lena',NULL,'PERSON','Huber','Huber, Lena',1,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(14,1,NULL,NULL,'Tobias',NULL,'PERSON','Gruber','Gruber, Tobias',0,'No e-mail yet',NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(15,0,NULL,'sophie.wagner@example.at','Sophie',NULL,'PERSON','Wagner','Wagner, Sophie',1,'Moved away; kept for the history',NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(16,1,NULL,'felix.pichler@example.com','Felix',NULL,'PERSON','Pichler','Pichler, Felix',1,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(17,1,NULL,'maria.steiner@example.at','Maria',NULL,'PERSON','Steiner','Steiner, Maria',0,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(18,1,NULL,'jonas.moser@example.com','Jonas',NULL,'PERSON','Moser','Moser, Jonas',0,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(19,1,NULL,'clara.hofer@example.at','Clara',NULL,'PERSON','Hofer','Hofer, Clara',1,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(20,0,NULL,NULL,'Lukas',NULL,'PERSON','Leitner','Leitner, Lukas',0,NULL,NULL,NULL,14,NULL);
-INSERT INTO contact VALUES(21,1,NULL,'hannah.schmidt@example.de','Hannah',NULL,'PERSON','Schmidt','Schmidt, Hannah',1,NULL,NULL,NULL,83,NULL);
-INSERT INTO contact VALUES(22,1,NULL,'paul.mueller@example.de','Paul',NULL,'PERSON','Müller','Müller, Paul',0,NULL,NULL,NULL,83,NULL);
-INSERT INTO contact VALUES(23,1,NULL,'emma.fischer@example.de','Emma',NULL,'PERSON','Fischer','Fischer, Emma',1,'Journalist at Nordlicht Media',NULL,NULL,83,NULL);
-INSERT INTO contact VALUES(24,1,NULL,'leon.weber@example.com','Leon',NULL,'PERSON','Weber','Weber, Leon',0,NULL,NULL,NULL,83,NULL);
-INSERT INTO contact VALUES(25,1,NULL,NULL,'Mia',NULL,'PERSON','Becker','Becker, Mia',1,'Wants the newsletter but gave no e-mail',NULL,NULL,83,NULL);
-INSERT INTO contact VALUES(26,1,NULL,'noah.keller@example.ch','Noah',NULL,'PERSON','Keller','Keller, Noah',1,NULL,NULL,NULL,215,NULL);
-INSERT INTO contact VALUES(27,1,NULL,'lea.meier@example.ch','Lea',NULL,'PERSON','Meier','Meier, Lea',0,NULL,NULL,NULL,215,NULL);
-INSERT INTO contact VALUES(28,1,NULL,'elias.frick@example.li','Elias',NULL,'PERSON','Frick','Frick, Elias',0,NULL,NULL,NULL,126,NULL);
-INSERT INTO contact VALUES(29,1,NULL,'sean@oneill.example.ie','Seán',NULL,'PERSON','O''Neill','O''Neill, Seán',1,'Founder of O''Neill Consulting',NULL,NULL,107,NULL);
-INSERT INTO contact VALUES(30,1,NULL,'aoife.murphy@example.ie','Aoife',NULL,'PERSON','Murphy','Murphy, Aoife',0,NULL,NULL,NULL,107,NULL);
-INSERT INTO contact VALUES(31,1,NULL,'giulia.rossi@example.it','Giulia',NULL,'PERSON','Rossi','Rossi, Giulia',1,NULL,NULL,NULL,110,NULL);
-INSERT INTO contact VALUES(32,1,NULL,NULL,'Marco',NULL,'PERSON','Bianchi','Bianchi, Marco',0,NULL,NULL,NULL,110,NULL);
-INSERT INTO contact VALUES(33,1,NULL,'chloe.dubois@example.fr','Chloé',NULL,'PERSON','Dubois','Dubois, Chloé',0,NULL,NULL,NULL,76,NULL);
-INSERT INTO contact VALUES(34,1,NULL,'james.smith@example.co.uk','James',NULL,'PERSON','Smith','Smith, James',1,NULL,NULL,NULL,234,NULL);
-INSERT INTO contact VALUES(35,0,NULL,'olivia.brown@example.com','Olivia',NULL,'PERSON','Brown','Brown, Olivia',0,NULL,NULL,NULL,235,NULL);
-INSERT INTO contact VALUES(36,1,NULL,'piotr.nowak@example.pl','Piotr',NULL,'PERSON','Nowak','Nowak, Piotr',0,NULL,NULL,NULL,176,NULL);
-INSERT INTO contact VALUES(37,1,NULL,'eva.novak@example.cz','Eva',NULL,'PERSON','Novák','Novák, Eva',1,NULL,NULL,NULL,58,NULL);
-INSERT INTO contact VALUES(38,1,NULL,'ana.horvat@example.hr','Ana',NULL,'PERSON','Horvat','Horvat, Ana',0,NULL,NULL,NULL,54,NULL);
-INSERT INTO contact VALUES(39,1,NULL,NULL,'Yuki',NULL,'PERSON','Tanaka','Tanaka, Yuki',0,NULL,NULL,NULL,112,NULL);
-INSERT INTO contact VALUES(40,1,NULL,'alex.ab@example.at','Alex',NULL,'PERSON','a_b','a_b, Alex',0,'The underscore in the last name: a search for ''a_b'' must not match ''axb''',NULL,NULL,NULL,NULL);
+CREATE TABLE contact (id integer, active boolean, closed_year integer, email varchar(255), first_name varchar(255), founded_year integer, kind varchar(255) not null check ((kind in ('PERSON','ORGANISATION'))), last_name varchar(255), name varchar(255), newsletter boolean, note varchar(2000), organisation_name varchar(255), website varchar(255), nationality_id bigint, part_of_id bigint, birth_date varchar(255), created_at varchar(255), primary key (id));
+INSERT INTO contact VALUES(1,1,NULL,'office@chess-federation.example.at',NULL,1920,'ORGANISATION',NULL,'Austrian Chess Federation',1,'Umbrella of the chess clubs','Austrian Chess Federation','https://chess.example.at',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(2,1,NULL,'info@schach-linz.example.at',NULL,1921,'ORGANISATION',NULL,'Chess Club Linz',1,NULL,'Chess Club Linz','https://schach-linz.example.at',NULL,1,NULL,NULL);
+INSERT INTO contact VALUES(3,1,NULL,NULL,NULL,1898,'ORGANISATION',NULL,'Chess Club Graz',0,'Older than its federation','Chess Club Graz',NULL,NULL,1,NULL,NULL);
+INSERT INTO contact VALUES(4,1,NULL,'contact@alpine.example.org',NULL,1862,'ORGANISATION',NULL,'Alpine Hiking Association',1,NULL,'Alpine Hiking Association','https://alpine.example.org',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(5,1,NULL,'ibk@alpine.example.org',NULL,1869,'ORGANISATION',NULL,'Hiking Group Innsbruck',0,NULL,'Hiking Group Innsbruck',NULL,NULL,4,NULL,NULL);
+INSERT INTO contact VALUES(6,0,NULL,'salzburg@alpine.example.org',NULL,1955,'ORGANISATION',NULL,'Hiking Group Salzburg',0,'Part of Innsbruck, so a chain of three','Hiking Group Salzburg',NULL,NULL,5,NULL,NULL);
+INSERT INTO contact VALUES(7,1,NULL,'office@berger-soehne.example.at',NULL,1887,'ORGANISATION',NULL,'Berger & Söhne',0,'Family firm: the name has an ampersand','Berger & Söhne','https://berger-soehne.example.at',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(8,1,NULL,'hello@oneill.example.ie',NULL,2004,'ORGANISATION',NULL,'O''Neill Consulting',1,'The name has an apostrophe','O''Neill Consulting','https://oneill.example.ie',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(9,1,NULL,'jobs@donau-software.example.at',NULL,2011,'ORGANISATION',NULL,'Donau Software GmbH',0,NULL,'Donau Software GmbH','https://donau-software.example.at',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(10,1,2023,'redaktion@nordlicht.example.de',NULL,1995,'ORGANISATION',NULL,'Nordlicht Media AG',1,'Closed in 2023','Nordlicht Media AG','https://nordlicht.example.de',NULL,NULL,NULL,NULL);
+INSERT INTO contact VALUES(11,1,NULL,'anna.berger@example.at','Anna',NULL,'PERSON','Berger','Berger, Anna',1,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(12,1,NULL,'karl.berger@example.at','Karl',NULL,'PERSON','Berger','Berger, Karl',0,'Senior partner of Berger & Söhne',NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(13,1,NULL,'lena.huber@example.at','Lena',NULL,'PERSON','Huber','Huber, Lena',1,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(14,1,NULL,NULL,'Tobias',NULL,'PERSON','Gruber','Gruber, Tobias',0,'No e-mail yet',NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(15,0,NULL,'sophie.wagner@example.at','Sophie',NULL,'PERSON','Wagner','Wagner, Sophie',1,'Moved away; kept for the history',NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(16,1,NULL,'felix.pichler@example.com','Felix',NULL,'PERSON','Pichler','Pichler, Felix',1,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(17,1,NULL,'maria.steiner@example.at','Maria',NULL,'PERSON','Steiner','Steiner, Maria',0,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(18,1,NULL,'jonas.moser@example.com','Jonas',NULL,'PERSON','Moser','Moser, Jonas',0,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(19,1,NULL,'clara.hofer@example.at','Clara',NULL,'PERSON','Hofer','Hofer, Clara',1,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(20,0,NULL,NULL,'Lukas',NULL,'PERSON','Leitner','Leitner, Lukas',0,NULL,NULL,NULL,14,NULL,NULL,NULL);
+INSERT INTO contact VALUES(21,1,NULL,'hannah.schmidt@example.de','Hannah',NULL,'PERSON','Schmidt','Schmidt, Hannah',1,NULL,NULL,NULL,83,NULL,NULL,NULL);
+INSERT INTO contact VALUES(22,1,NULL,'paul.mueller@example.de','Paul',NULL,'PERSON','Müller','Müller, Paul',0,NULL,NULL,NULL,83,NULL,NULL,NULL);
+INSERT INTO contact VALUES(23,1,NULL,'emma.fischer@example.de','Emma',NULL,'PERSON','Fischer','Fischer, Emma',1,'Journalist at Nordlicht Media',NULL,NULL,83,NULL,NULL,NULL);
+INSERT INTO contact VALUES(24,1,NULL,'leon.weber@example.com','Leon',NULL,'PERSON','Weber','Weber, Leon',0,NULL,NULL,NULL,83,NULL,NULL,NULL);
+INSERT INTO contact VALUES(25,1,NULL,NULL,'Mia',NULL,'PERSON','Becker','Becker, Mia',1,'Wants the newsletter but gave no e-mail',NULL,NULL,83,NULL,NULL,NULL);
+INSERT INTO contact VALUES(26,1,NULL,'noah.keller@example.ch','Noah',NULL,'PERSON','Keller','Keller, Noah',1,NULL,NULL,NULL,215,NULL,NULL,NULL);
+INSERT INTO contact VALUES(27,1,NULL,'lea.meier@example.ch','Lea',NULL,'PERSON','Meier','Meier, Lea',0,NULL,NULL,NULL,215,NULL,NULL,NULL);
+INSERT INTO contact VALUES(28,1,NULL,'elias.frick@example.li','Elias',NULL,'PERSON','Frick','Frick, Elias',0,NULL,NULL,NULL,126,NULL,NULL,NULL);
+INSERT INTO contact VALUES(29,1,NULL,'sean@oneill.example.ie','Seán',NULL,'PERSON','O''Neill','O''Neill, Seán',1,'Founder of O''Neill Consulting',NULL,NULL,107,NULL,NULL,NULL);
+INSERT INTO contact VALUES(30,1,NULL,'aoife.murphy@example.ie','Aoife',NULL,'PERSON','Murphy','Murphy, Aoife',0,NULL,NULL,NULL,107,NULL,NULL,NULL);
+INSERT INTO contact VALUES(31,1,NULL,'giulia.rossi@example.it','Giulia',NULL,'PERSON','Rossi','Rossi, Giulia',1,NULL,NULL,NULL,110,NULL,NULL,NULL);
+INSERT INTO contact VALUES(32,1,NULL,NULL,'Marco',NULL,'PERSON','Bianchi','Bianchi, Marco',0,NULL,NULL,NULL,110,NULL,NULL,NULL);
+INSERT INTO contact VALUES(33,1,NULL,'chloe.dubois@example.fr','Chloé',NULL,'PERSON','Dubois','Dubois, Chloé',0,NULL,NULL,NULL,76,NULL,NULL,NULL);
+INSERT INTO contact VALUES(34,1,NULL,'james.smith@example.co.uk','James',NULL,'PERSON','Smith','Smith, James',1,NULL,NULL,NULL,234,NULL,NULL,NULL);
+INSERT INTO contact VALUES(35,0,NULL,'olivia.brown@example.com','Olivia',NULL,'PERSON','Brown','Brown, Olivia',0,NULL,NULL,NULL,235,NULL,NULL,NULL);
+INSERT INTO contact VALUES(36,1,NULL,'piotr.nowak@example.pl','Piotr',NULL,'PERSON','Nowak','Nowak, Piotr',0,NULL,NULL,NULL,176,NULL,NULL,NULL);
+INSERT INTO contact VALUES(37,1,NULL,'eva.novak@example.cz','Eva',NULL,'PERSON','Novák','Novák, Eva',1,NULL,NULL,NULL,58,NULL,NULL,NULL);
+INSERT INTO contact VALUES(38,1,NULL,'ana.horvat@example.hr','Ana',NULL,'PERSON','Horvat','Horvat, Ana',0,NULL,NULL,NULL,54,NULL,NULL,NULL);
+INSERT INTO contact VALUES(39,1,NULL,NULL,'Yuki',NULL,'PERSON','Tanaka','Tanaka, Yuki',0,NULL,NULL,NULL,112,NULL,NULL,NULL);
+INSERT INTO contact VALUES(40,1,NULL,'alex.ab@example.at','Alex',NULL,'PERSON','a_b','a_b, Alex',0,'The underscore in the last name: a search for ''a_b'' must not match ''axb''',NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE contact_2_tag (id integer, note varchar(255), contact_id bigint, tag_id bigint, primary key (id));
 INSERT INTO contact_2_tag VALUES(1,'Decides about sponsoring',12,1);
 INSERT INTO contact_2_tag VALUES(2,NULL,29,1);
@@ -1647,5 +1650,11 @@ INSERT INTO db_migration VALUES('V0005','grid_data_form','48db703d4777a79b8052ac
 INSERT INTO db_migration VALUES('V0006','remove_add_action','2cbb842fd1c1acac72fdbe7cd2a6b6db91f2f581bf6ffa89123d0de06485cb3d','2026-12-22 01:52:24');
 INSERT INTO db_migration VALUES('V0016','validity_rule_types','5b4b36f42f78809ef765a6bc5aa16d0b139b83feadb32675881f6f6cf2eeabbe','2026-12-22 01:52:24');
 INSERT INTO db_migration VALUES('V0067','entity_type_kinds_text','0119d04c5da406da5e857f5f1f5567fb20207041322d58bd88dc670a3582068f','2026-12-22 01:52:33');
+CREATE TABLE event (id integer, capacity integer, description varchar(255), end_time varchar(255), event_date varchar(255), max_price numeric(38,2), price numeric(38,2), price_kind varchar(255) check ((price_kind in ('FREE','FIXED','RANGE'))), start_time varchar(255), year integer, series_id bigint, venue_id bigint, primary key (id));
+CREATE TABLE event_series (id integer, description varchar(255), name varchar(255), organiser_id bigint, primary key (id));
+CREATE TABLE registration (id integer, comment varchar(255), paid boolean, rating integer, registered_at varchar(255), attendee_id bigint, event_id bigint, primary key (id));
 CREATE UNIQUE INDEX uk_contact_2_tag_contact_tag ON contact_2_tag (contact_id, tag_id);
+CREATE UNIQUE INDEX uk_event_series_year ON event (series_id, year);
+CREATE UNIQUE INDEX uk_event_series_organiser_name ON event_series (organiser_id, name);
+CREATE UNIQUE INDEX uk_registration_event_attendee ON registration (event_id, attendee_id);
 COMMIT;
