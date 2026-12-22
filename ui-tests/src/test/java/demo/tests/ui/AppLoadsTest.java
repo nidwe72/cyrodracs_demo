@@ -3,6 +3,7 @@ package demo.tests.ui;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import cyrodracs.testkit.EntityList;
 import cyrodracs.testkit.FlutterUi;
@@ -75,7 +76,9 @@ class AppLoadsTest {
     /**
      * Pins a library gap: the web app reads the view tree only 5 levels deep, so the test configuration's
      * list tLevel5 (tTests > tMenu > tLevel2 > tLevel3 > tLevel4 > tLevel5, level 6) is in the configuration
-     * but not in the menu, while its group tLevel4 (level 5) is.
+     * but not in the menu, while its group tLevel4 (level 5) is. A known library gap (bug-fix plan B3),
+     * fixed after the playground; the demo's limits page names it as gap 19. Until then tLevel5 stays
+     * where it is in test-config.sql, so this test turns red when the library is fixed.
      */
     @Test
     @Order(4)
@@ -84,6 +87,20 @@ class AppLoadsTest {
         assertThat(FlutterUi.menuNode(page, "tLevel4")).isAttached();
         FlutterUi.nextFrames(page);
         assertEquals(0, page.getByTestId("menu.tLevel5").count(), "pins the 5-level limit: tLevel5 is shown now");
+    }
+
+    /**
+     * A STATIC_PAGE shows its text: the limits page, whose last entry names the menu depth of
+     * {@link #deepMenuShowsFiveLevels} (gap 19, since phase D9b).
+     */
+    @Test
+    @Order(5)
+    void staticPageShowsItsText(Page page) {
+        Locator node = FlutterUi.menuNode(page, "limits");
+        FlutterUi.scrollMenuIntoWindow(node);
+        FlutterUi.doubleTap(page, node);
+        assertThat(FlutterUi.textOnPage(page, "These are known gaps")).isAttached();
+        assertThat(FlutterUi.textOnPage(page, "19. The menu shows five levels")).isAttached();
     }
 
     /** Asserts a menu node for every view in the tree; returns how many there are. */
