@@ -138,7 +138,7 @@ build() {
     local n prev script
     n="$(printf '%s' "$stop" | sed -E "s/$PRED_STOP/\1/")"
     prev="$(printf '%s' "$stop" | sed -E "s/$PRED_STOP/\2/")"
-    script="$(ls "$fw"/src/main/resources/db/migrations/V"$n"__*.py 2>/dev/null | head -1)"
+    script="$(ls "$fw"/framework/src/main/resources/db/migrations/V"$n"__*.py 2>/dev/null | head -1)"
     [ -n "$script" ] || die "V$n stopped with 'needs $prev', but no V$n .py script was found"
     echo "  workaround (.py predecessor rule): temporary ledger row A$prev, run $(basename "$script") directly"
     sqlite3 -bail "$tmpdb" "INSERT INTO db_migration(version, name, sha256, applied_at)
