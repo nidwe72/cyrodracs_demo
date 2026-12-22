@@ -23,7 +23,9 @@ and the contact's `birthDate` and `createdAt` (ISO text) in the dump through
 `db/demo-db.sh add-column`. Phase D4b: the rest of model v5's configuration
 (10 forms, 22 providers, 7 renderers, the menu group Events with its filter
 examples, 20 lists) and the rest of the seed (4 event series, 8 events, 40
-registrations, birth dates and creation times).
+registrations, birth dates and creation times). Phase D8b: the demo on
+framework 0.3.0 (web app on library tag v0.3.0), the release that brings
+the UI testkit `cyrodracs-testkit`.
 
 ## Layout
 
@@ -43,7 +45,7 @@ registrations, birth dates and creation times).
 ## Framework version
 
 `pom.xml` names a released framework from JitPack
-(`com.github.nidwe72.cyrodracs:cyrodracs:v0.2.0`, for the tests also
+(`com.github.nidwe72.cyrodracs:cyrodracs:v0.3.0`, for the tests also
 `cyrodracs-test-support`; up to v0.1.0 the group was `com.github.nidwe72`),
 so a clone of this repo alone builds:
 `./mvnw package -DskipTests`. For local work in the workspace,
