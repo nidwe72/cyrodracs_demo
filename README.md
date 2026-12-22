@@ -8,7 +8,10 @@ framework's own tests without photracs.
 
 Status: first slice "Contacts" in progress. Phase D1a: the backend with the
 seven slice entities and the first database dump (schema and migration
-ledger, no configuration or seed yet).
+ledger). Phase D1b: the slice's configuration in the dump: 7 forms, 16
+entity providers, 4 renderers, 19 expressions and the menu (groups Contacts
+with its filter examples and Master data; the welcome and limits pages are
+placeholders until the seed phase D1c). No seed data yet.
 
 ## Layout
 
@@ -20,7 +23,7 @@ ledger, no configuration or seed yet).
 | `db/demo.sql` | the dump: the source of every demo database |
 | `db/demo-db.sh` | `build <db>` from the dump, `dump <db>` back into it |
 | `tools/ensure-framework.sh` | installs the framework from `../cyrodracs` and writes the private switch |
-| `src/test/java/demo/` | smoke test on a database built from the dump |
+| `src/test/java/demo/` | smoke test on a database built from the dump; `SliceConfigurationTests`: no configuration issues, every expression compiles, every list, form and table opens, the validity rules give their messages |
 
 ## Framework version
 
