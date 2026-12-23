@@ -270,7 +270,9 @@ class SliceConfigurationTests {
 
             Map<String, Object> c = forms.load("contactForm", contact).getValues();
             assertEquals("1990-04-01", String.valueOf(c.get("birthDate")));
-            assertTrue(String.valueOf(c.get("created")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d"),
+            // whole seconds: no fraction; ISO text drops ":00" seconds (like "18:30" below), so a
+            // record created at second 0 has none (DF3: the gate went red once on that)
+            assertTrue(String.valueOf(c.get("created")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(:\\d\\d)?"),
                     "createdAt, whole seconds: " + c.get("created"));
             Map<String, Object> e = forms.load("eventForm", event).getValues();
             assertEquals("2025-12-12", String.valueOf(e.get("date")));
@@ -315,7 +317,7 @@ class SliceConfigurationTests {
                 "email", "Enter an e-mail address like anna@example.org.",
                 "partOf", "An organisation cannot be part of itself."), contact);
         assertEquals(Map.of(), check("contactForm", club, Map.of("kind", "ORGANISATION",
-                "organisation", "Chess Club Linz", "founded", "1921", "email", "info@schach-linz.at")));
+                "organisation", "Chess Club Linz", "founded", "1921", "email", "info@example.at")));
         Map<String, String> address = check("addressForm", SEED.get("ADDRESS"), Map.of("contact", club,
                 "type", "WORK", "city", "Linz", "country", SEED.get("COUNTRY"), "from", "1910", "latitude", "91"));
         assertEquals(Map.of(

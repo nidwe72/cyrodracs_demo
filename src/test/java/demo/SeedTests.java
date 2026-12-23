@@ -198,8 +198,11 @@ class SeedTests {
         for (String line : limits.split("\n")) {
             if (line.matches("\\d+\\. .*")) numbered.add(line.substring(0, line.indexOf('.')));
         }
-        // the 18 gaps of model v5 section 8, and since D9b the menu depth (the library reads 5 levels)
-        assertEquals(19, numbered.size(), "the 18 gaps of model v5 section 8 and the menu depth");
+        // the 18 gaps of model v5 section 8, since D9b the menu depth (the library reads 5 levels), and
+        // since DF3 without gap 16 (it does not occur, UniqueConstraintSaveTest); the numbers stay
+        assertEquals(18, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 16");
+        assertFalse(numbered.contains("16"), "gap 16 is closed");
+        assertTrue(limits.contains("15. A framework migration script") && limits.contains("17. Records that point"), limits);
         assertTrue(limits.contains("19. The menu shows five levels"), limits);
         assertFalse(welcome.contains("phase D1c") || limits.contains("phase D1c"), "placeholder texts left");
     }

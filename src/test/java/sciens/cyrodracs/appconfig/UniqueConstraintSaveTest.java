@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * check refuses them, because the pending rows are written one after the
  * other in the save's transaction (IDENTITY ids: each insert runs at once)
  * and the count of the second one sees the first; the whole save is rolled
- * back. The test pins that, so gap 16 can be closed.
+ * back. The test pins that; gap 16 is closed (off the limits page since DF3).
  */
 @SpringBootTest
 class UniqueConstraintSaveTest {
