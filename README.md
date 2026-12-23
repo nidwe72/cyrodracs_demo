@@ -6,6 +6,10 @@ framework's main ideas on a domain everybody knows (persons, organisations,
 addresses, phone numbers, countries, tags, employments) and, later, runs the
 framework's own tests without photracs.
 
+Documentation: the sibling repo `cyrodracs_demo_docs` (model, data dump,
+running, tests, known limits; `../cyrodracs_demo_docs/build.sh build|serve`,
+port 8002).
+
 Status: built (playground chain D1a–D10 done 2026-12-22, local; nothing
 pushed yet). Phase D1a: the backend with the
 seven slice entities and the first database dump (schema and migration
