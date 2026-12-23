@@ -35,6 +35,8 @@
     <artifacts.dir>${project.basedir}/artifacts/manual</artifacts.dir>
     <ui.headed>false</ui.headed>
     <ui.slowmo>0</ui.slowmo>
+    <!-- run.sh gives every run its own reports folder -->
+    <ui.reports.dir>${project.build.directory}/surefire-reports</ui.reports.dir>
   </properties>
 
   <repositories>
@@ -86,6 +88,7 @@
             <ui.slowmo>${ui.slowmo}</ui.slowmo>
           </systemPropertyVariables>
           <trimStackTrace>true</trimStackTrace>
+          <reportsDirectory>${ui.reports.dir}</reportsDirectory>
         </configuration>
       </plugin>
     </plugins>

@@ -6,6 +6,12 @@
 # stop everything, print a short summary. A copy of photracs_tests_ui/run.sh
 # with the demo's ports (8191/8292), database and repos. The framework gate
 # (cyrodracs/tools/gate.sh full) runs it. Spec: cyrodracs_docs/docs/specs/testing.md.
+# Since impl-speed GS3 it can also build only (--build-only) and test only
+# (--no-build) on other ports (--ports) with its own reports folder; two such
+# runs share nothing but the read-only builds in .cache/ and the compiled
+# tests (each has its own database, ports, reports, artifacts folder). The
+# shards of photracs_tests_ui/run.sh (--shard, --plan-shards) are not copied:
+# the demo suite is short.
 set -uo pipefail
 
 HERE="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,17 +36,16 @@ FRONTEND_LIB="$WORKSPACE/cyrodracs_frontend"       # the framework library it bu
 FLUTTER="${FLUTTER:-$WORKSPACE/../flutter/bin/flutter}"
 [ -x "$FLUTTER" ] || FLUTTER="$(command -v flutter || true)"
 
-BACKEND_PORT=8191
-WEB_PORT=8292
-BACKEND_URL="http://localhost:$BACKEND_PORT"
-APP_URL="http://localhost:$WEB_PORT"
-DART_DEFINES=(--dart-define=E2E=true "--dart-define=BACKEND_URL=$BACKEND_URL")
+DEFAULT_BACKEND_PORT=8191
+DEFAULT_WEB_PORT=8292
+BACKEND_PORT=$DEFAULT_BACKEND_PORT
+WEB_PORT=$DEFAULT_WEB_PORT
 
 CACHE="$HERE/.cache"
 DUMP="$APP_PROJECT/db/demo.sql"
 TEST_CONFIG="$APP_PROJECT/src/test/resources/test-config.sql"
 RUN_ID="$(date +%Y-%m-%dT%H-%M-%S)"
-RUN_DIR="$HERE/artifacts/$RUN_ID"
+KEEP_RUNS="${UI_ARTIFACTS_KEEP:-3}"   # artifacts of the last N runs (G5 = A)
 
 usage() {
   cat <<'EOF'
@@ -57,25 +62,48 @@ Options:
                       to watch the tests (needs a display)
   --keep-running      leave backend and web app running after the tests
                       (prints URLs and how to stop them)
+  --build-only        build what changed (backend jar, the web app for the
+                      given ports, testkit install, test classes) and exit
+  --no-build          build nothing: test with .cache/ and the compiled tests
+                      as they are (refuses if something is missing; warns if
+                      a build is older than the code). Two --no-build runs on
+                      different ports may run at the same time
+  --ports <backend> <web>
+                      other ports (default 8191 8292); the web app is built
+                      for its backend port into .cache/web-<backend> (own key)
+  --reports-dir <dir> surefire reports folder (default target/surefire-reports)
+  --run-id <id>       name of the artifacts folder (default: the start time,
+                      yyyy-mm-ddThh-mm-ss); other ports add -p<backend>,
+                      --build-only -build
   --help              this text
+  UI_ARTIFACTS_KEEP=<n>   (environment) artifacts of the last n runs are kept
+                      (default 3; folders of one run id count as one run; 0 keeps all)
   -- <filter>         run only matching tests, e.g. -- AppLoadsTest
 
 Output: one header line (dump, commits), PASS/FAIL counts, and for each
 failed test its first message line and its artifacts folder:
 screenshot.png and trace.zip (open with `npx playwright show-trace <file>`).
-Logs of every run: ui-tests/artifacts/<run>/ (backend.log, web.log, maven.log).
+Logs of every run: ui-tests/artifacts/<run>/ (backend.log, web.log, maven.log);
+older runs are deleted, the last 3 are kept.
 
 Exit codes: 0 all passed, 1 a test failed, 2 the run itself failed.
 Ports: backend 8191, web app 8292 (dev app 8091/8384, photracs 8181/8282).
 EOF
 }
 
-REBUILD=0; KEEP=0; HEADED=0; FILTER=""
+REBUILD=0; KEEP=0; HEADED=0; FILTER=""; BUILD_ONLY=0; NO_BUILD=0
+REPORTS=""; PORTS_GIVEN=0
+need() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "option $1 needs a value (see --help)"; exit 2; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --rebuild) REBUILD=1 ;;
     --keep-running) KEEP=1 ;;
     --headed) HEADED=1 ;;
+    --build-only) BUILD_ONLY=1 ;;
+    --no-build) NO_BUILD=1 ;;
+    --ports) need "$1" "${2:-}"; need "$1" "${3:-}"; BACKEND_PORT="$2"; WEB_PORT="$3"; PORTS_GIVEN=1; shift 2 ;;
+    --reports-dir) need "$1" "${2:-}"; REPORTS="$2"; shift ;;
+    --run-id) need "$1" "${2:-}"; RUN_ID="$2"; shift ;;
     --help|-h) usage; exit 0 ;;
     --) shift; FILTER="${1:-}"; break ;;
     *) echo "unknown option: $1 (see --help)"; exit 2 ;;
@@ -83,21 +111,73 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+for p in "$BACKEND_PORT" "$WEB_PORT"; do
+  [[ "$p" =~ ^[0-9]+$ ]] || { echo "--ports: '$p' is not a port number"; exit 2; }
+done
+[ "$BACKEND_PORT" != "$WEB_PORT" ] || { echo "--ports: backend and web app need two ports"; exit 2; }
+[ $BUILD_ONLY = 1 ] && [ $NO_BUILD = 1 ] && { echo "--build-only and --no-build exclude each other"; exit 2; }
+[ $NO_BUILD = 1 ] && [ $REBUILD = 1 ] && { echo "--rebuild and --no-build exclude each other"; exit 2; }
+[[ "$RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "--run-id: only letters, digits, . _ -"; exit 2; }
+
+BACKEND_URL="http://localhost:$BACKEND_PORT"
+APP_URL="http://localhost:$WEB_PORT"
+DART_DEFINES=(--dart-define=E2E=true "--dart-define=BACKEND_URL=$BACKEND_URL")
+# the web build of the default backend port stays in .cache/web (as before);
+# every other backend port has its own build and key (the define differs)
+if [ "$BACKEND_PORT" = "$DEFAULT_BACKEND_PORT" ]; then WEB_NAME=web; else WEB_NAME="web-$BACKEND_PORT"; fi
+WEB_DIR="$CACHE/$WEB_NAME"
+[ -n "$REPORTS" ] || REPORTS="$HERE/target/surefire-reports"
+[[ "$REPORTS" = /* ]] || REPORTS="$PWD/$REPORTS"
+
+# --- the run's artifacts folder; older runs are deleted (G5 = A) ----------------
+# (other ports add -p<backend port>, a build -build; mkdir claims the name,
+# so two runs never share a folder)
+RUN_NAME="$RUN_ID"
+[ "$BACKEND_PORT" != "$DEFAULT_BACKEND_PORT" ] && RUN_NAME="$RUN_NAME-p$BACKEND_PORT"
+[ $BUILD_ONLY = 1 ] && RUN_NAME="$RUN_NAME-build"
+mkdir -p "$HERE/artifacts" "$CACHE" || { echo "RUN FAILED: cannot create artifacts/ or .cache/"; exit 2; }
+base="$RUN_NAME"; i=1
+until mkdir "$HERE/artifacts/$RUN_NAME" 2>/dev/null; do
+  i=$((i + 1)); RUN_NAME="$base-$i"
+  [ $i -gt 50 ] && { echo "RUN FAILED: cannot create artifacts/$base"; exit 2; }
+done
+RUN_DIR="$HERE/artifacts/$RUN_NAME"
+echo $$ > "$RUN_DIR/.running"
+# Runs are grouped by the time stamp the folder name starts with (a run id
+# and its -build folder are one run); the newest KEEP_RUNS groups stay, so
+# do folders of a run still going (.running).
+prune_artifacts() {
+  [ "$KEEP_RUNS" -gt 0 ] 2>/dev/null || return 0
+  local groups g d pid n=0
+  groups="$(ls -1 "$HERE/artifacts" 2>/dev/null | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}' | sort -ru)"
+  for g in $groups; do
+    n=$((n + 1)); [ $n -le "$KEEP_RUNS" ] && continue
+    for d in "$HERE/artifacts/$g"*; do
+      [ -d "$d" ] || continue
+      pid="$(cat "$d/.running" 2>/dev/null)"
+      [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && continue
+      rm -rf -- "$d"
+    done
+  done
+}
+prune_artifacts
+
 fail() { echo "RUN FAILED: $*"; echo "     logs: $RUN_DIR/"; exit 2; }
 
 short_head() { git -C "$1" rev-parse --short HEAD 2>/dev/null || echo "?"; }
 dirty_mark() { [ -n "$(git -C "$1" status --porcelain 2>/dev/null)" ] && echo "+changes" || true; }
 
-mkdir -p "$RUN_DIR" "$CACHE"
 [ -f "$DUMP" ] || fail "no dump $DUMP"
 [ -f "$TEST_CONFIG" ] || fail "no $TEST_CONFIG"
-[ -n "$FLUTTER" ] || fail "flutter not found (set FLUTTER=/path/to/flutter)"
+[ -n "$FLUTTER" ] || [ $NO_BUILD = 1 ] || fail "flutter not found (set FLUTTER=/path/to/flutter)"
 
 # --- ports ----------------------------------------------------------------
 port_busy() { (echo > "/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
-for p in $BACKEND_PORT $WEB_PORT; do
-  port_busy "$p" && fail "port $p is in use (an earlier --keep-running run?)"
-done
+if [ $BUILD_ONLY = 0 ]; then
+  for p in $BACKEND_PORT $WEB_PORT; do
+    port_busy "$p" && fail "port $p is in use (an earlier --keep-running run, or a run on the same ports?)"
+  done
+fi
 
 # --- builds, only when the code changed -----------------------------------
 # Key: HEAD + uncommitted diff + untracked files (of the given paths) + extra.
@@ -118,16 +198,7 @@ for r in "$FRAMEWORK" "$APP_PROJECT"; do
   [ -d "$r/.git" ] || fail "repo $r not found"
 done
 BACKEND_JAR="$CACHE/backend.jar"
-key="$(echo "$(code_key "$FRAMEWORK" "" .) $(code_key "$APP_PROJECT" "" . ':!ui-tests')" | sha256sum | cut -c1-16)"
-if [ $REBUILD = 1 ] || [ ! -f "$BACKEND_JAR" ] || [ "$(cat "$CACHE/backend.key" 2>/dev/null)" != "$key" ]; then
-  echo "building backend ..."
-  { "$APP_PROJECT/tools/ensure-framework.sh" $([ $REBUILD = 1 ] && echo --force) \
-      && (cd "$APP_PROJECT" && ./mvnw -q package -DskipTests); } > "$RUN_DIR/backend-build.log" 2>&1 \
-    || fail "backend build (see backend-build.log)"
-  jar="$(ls "$APP_PROJECT"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
-  [ -n "$jar" ] || fail "backend build produced no jar"
-  cp "$jar" "$BACKEND_JAR" && echo "$key" > "$CACHE/backend.key"
-fi
+backend_key() { echo "$(code_key "$FRAMEWORK" "" .) $(code_key "$APP_PROJECT" "" . ':!ui-tests')" | sha256sum | cut -c1-16; }
 
 # Web app: cyrodracs_demo_frontend on the library cyrodracs_frontend through
 # the app's ignored pubspec_overrides.yaml. One key over app, library, the
@@ -136,29 +207,70 @@ fi
 # library HEAD's lock before pub get; afterwards prepare-build.sh --restore
 # puts back the app's committed lock, so git status stays clean (as dev-app.sh).
 [ -d "$FRONTEND_APP/.git" ] || fail "repo $FRONTEND_APP not found"
-WEB_DIR="$CACHE/web"
 web_key() {
   echo "$(code_key "$FRONTEND_APP" "" .) $(code_key "$FRONTEND_LIB" "" .)" \
     "$(cat "$FRONTEND_APP/pubspec_overrides.yaml" 2>/dev/null || echo no-override)" \
     "${DART_DEFINES[*]}" | sha256sum | cut -c1-16
 }
-key="$(web_key)"
-if [ $REBUILD = 1 ] || [ ! -f "$WEB_DIR/index.html" ] || [ "$(cat "$CACHE/web.key" 2>/dev/null)" != "$key" ]; then
-  echo "building web app ..."
-  { FLUTTER="$FLUTTER" "$FRONTEND_APP/tools/prepare-build.sh" \
-      && (cd "$FRONTEND_APP" && "$FLUTTER" build web --release "${DART_DEFINES[@]}" --output "$WEB_DIR"); } \
-    > "$RUN_DIR/web-build.log" 2>&1
-  wrc=$?
-  "$FRONTEND_APP/tools/prepare-build.sh" --restore >> "$RUN_DIR/web-build.log" 2>&1 \
-    || fail "could not restore cyrodracs_demo_frontend/pubspec.lock (see web-build.log)"
-  [ $wrc = 0 ] || fail "web build (see web-build.log)"
-  web_key > "$CACHE/web.key"
+if [ $NO_BUILD = 1 ]; then
+  # --no-build: everything must be there; a stale build is only a warning
+  [ -f "$BACKEND_JAR" ] || fail "--no-build: no .cache/backend.jar (ui-tests/run.sh --build-only first)"
+  [ -f "$WEB_DIR/index.html" ] || fail "--no-build: no .cache/$WEB_NAME (ui-tests/run.sh --build-only$([ $PORTS_GIVEN = 1 ] && echo " --ports $BACKEND_PORT $WEB_PORT") first)"
+  [ -f "$HERE/.mvn/maven.config" ] || fail "--no-build: no private switch .mvn/maven.config (ui-tests/run.sh --build-only first)"
+  [ -d "$HERE/target/test-classes" ] || fail "--no-build: no compiled tests target/test-classes (ui-tests/run.sh --build-only first)"
+  [ "$(cat "$CACHE/backend.key" 2>/dev/null)" = "$(backend_key)" ] \
+    || echo "note: --no-build: .cache/backend.jar is older than the code of cyrodracs/cyrodracs_demo"
+  [ "$(cat "$CACHE/$WEB_NAME.key" 2>/dev/null)" = "$(web_key)" ] \
+    || echo "note: --no-build: .cache/$WEB_NAME is older than the code of the web app or library"
+else
+  key="$(backend_key)"
+  if [ $REBUILD = 1 ] || [ ! -f "$BACKEND_JAR" ] || [ "$(cat "$CACHE/backend.key" 2>/dev/null)" != "$key" ]; then
+    echo "building backend ..."
+    { "$APP_PROJECT/tools/ensure-framework.sh" $([ $REBUILD = 1 ] && echo --force) \
+        && (cd "$APP_PROJECT" && ./mvnw -q package -DskipTests); } > "$RUN_DIR/backend-build.log" 2>&1 \
+      || fail "backend build (see backend-build.log)"
+    jar="$(ls "$APP_PROJECT"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
+    [ -n "$jar" ] || fail "backend build produced no jar"
+    cp "$jar" "$BACKEND_JAR.tmp.$$" && mv "$BACKEND_JAR.tmp.$$" "$BACKEND_JAR" && echo "$key" > "$CACHE/backend.key"
+  fi
+
+  key="$(web_key)"
+  if [ $REBUILD = 1 ] || [ ! -f "$WEB_DIR/index.html" ] || [ "$(cat "$CACHE/$WEB_NAME.key" 2>/dev/null)" != "$key" ]; then
+    echo "building web app ($WEB_NAME, backend $BACKEND_URL) ..."
+    { FLUTTER="$FLUTTER" "$FRONTEND_APP/tools/prepare-build.sh" \
+        && (cd "$FRONTEND_APP" && "$FLUTTER" build web --release "${DART_DEFINES[@]}" --output "$WEB_DIR"); } \
+      > "$RUN_DIR/web-build.log" 2>&1
+    wrc=$?
+    "$FRONTEND_APP/tools/prepare-build.sh" --restore >> "$RUN_DIR/web-build.log" 2>&1 \
+      || fail "could not restore cyrodracs_demo_frontend/pubspec.lock (see web-build.log)"
+    [ $wrc = 0 ] || fail "web build (see web-build.log)"
+    web_key > "$CACHE/$WEB_NAME.key"
+  fi
+
+  # The tests use the framework's UI testkit (cyrodracs-testkit):
+  # ensure-framework.sh installs it with the framework when the framework
+  # changed and writes this folder's private switch .mvn/maven.config (the
+  # local install instead of the release in pom.xml).
+  "$APP_PROJECT/tools/ensure-framework.sh" > "$RUN_DIR/testkit-install.log" 2>&1 \
+    && [ -f "$HERE/.mvn/maven.config" ] \
+    || fail "framework/testkit install or the private switch failed (see testkit-install.log)"
+  # the tests are compiled once here; the test run itself (surefire:test)
+  # compiles nothing, so several runs can share target/test-classes
+  (cd "$HERE" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 mvn -B -q test-compile) > "$RUN_DIR/compile.log" 2>&1 \
+    || fail "test-compile of the tests failed (see compile.log)"
+fi
+
+if [ $BUILD_ONLY = 1 ]; then
+  echo "built: backend .cache/backend.jar, web app .cache/$WEB_NAME (backend $BACKEND_URL), test classes (logs: ui-tests/artifacts/$RUN_NAME/)"
+  rm -f "$RUN_DIR/.running"
+  exit 0
 fi
 
 # --- fresh DB from the dump + test configuration + start --------------------
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/demo-ui.XXXXXX")"
 BACKEND_PID=""; WEB_PID=""
 cleanup() {
+  rm -f "$RUN_DIR/.running"
   [ $KEEP = 1 ] && return
   [ -n "$BACKEND_PID" ] && kill "$BACKEND_PID" 2>/dev/null
   [ -n "$WEB_PID" ] && kill "$WEB_PID" 2>/dev/null
@@ -205,16 +317,13 @@ url="$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execut
 [ "$url" = "jdbc:sqlite:$TMP/demo.db" ] || fail "backend uses DB '$url', expected the fresh build"
 
 # --- tests ------------------------------------------------------------------
-# The tests use the framework's UI testkit (cyrodracs-testkit):
-# ensure-framework.sh installs it with the framework when the framework
-# changed and writes this folder's private switch .mvn/maven.config (the
-# local install instead of the release in pom.xml).
-"$APP_PROJECT/tools/ensure-framework.sh" > "$RUN_DIR/testkit-install.log" 2>&1 \
-  && [ -f "$HERE/.mvn/maven.config" ] \
-  || fail "framework/testkit install or the private switch failed (see testkit-install.log)"
-rm -rf "$HERE/target/surefire-reports"
+# surefire:test only (the tests were compiled above or by --build-only); its
+# reports and its temporary files go to folders of this run
+mkdir -p "$REPORTS" || fail "cannot create the reports folder $REPORTS"
+rm -f "$REPORTS"/TEST-*.xml "$REPORTS"/*.txt "$REPORTS"/*.dump "$REPORTS"/*.dumpstream
 START=$(date +%s)
-MVN_ARGS=(-B test "-Dapp.url=$APP_URL" "-Dbackend.url=$BACKEND_URL" "-Dartifacts.dir=$RUN_DIR")
+MVN_ARGS=(-B surefire:test "-Dapp.url=$APP_URL" "-Dbackend.url=$BACKEND_URL" "-Dartifacts.dir=$RUN_DIR"
+          "-Dui.reports.dir=$REPORTS" "-DtempDir=surefire-$BACKEND_PORT")
 [ $HEADED = 1 ] && MVN_ARGS+=(-Dui.headed=true -Dui.slowmo=500)
 [ -n "$FILTER" ] && MVN_ARGS+=("-Dtest=$FILTER" -Dsurefire.failIfNoSpecifiedTests=false)
 (cd "$HERE" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 mvn "${MVN_ARGS[@]}") > "$RUN_DIR/maven.log" 2>&1
@@ -223,7 +332,8 @@ SECS=$(( $(date +%s) - START ))
 
 # --- summary from the surefire reports -------------------------------------
 echo "UI tests (demo)  dump $(sha256sum "$DUMP" | cut -c1-12)  framework $(short_head "$FRAMEWORK")$(dirty_mark "$FRAMEWORK")  demo $(short_head "$APP_PROJECT")$(dirty_mark "$APP_PROJECT")  web app $(short_head "$FRONTEND_APP")$(dirty_mark "$FRONTEND_APP")  library $(short_head "$FRONTEND_LIB")$(dirty_mark "$FRONTEND_LIB")"
-python3 - "$HERE/target/surefire-reports" "$RUN_DIR" "$SECS" <<'PY'
+echo "artifacts: $RUN_DIR/  reports: $REPORTS/"
+python3 - "$REPORTS" "$RUN_DIR" "$SECS" <<'PY'
 import glob, os, sys, xml.etree.ElementTree as ET
 reports, run_dir, secs = sys.argv[1], sys.argv[2], sys.argv[3]
 passed = failed = skipped = 0
