@@ -63,11 +63,11 @@ class SliceConfigurationTests {
             "seriesCaption", "eventCaption", "eventWithOrganiser");
 
     /**
-     * The 31 expressions of model v5 2.3 (23 snippets, 7 classes, the context path organiserIdOfEditor) and
-     * the snippet formContextOn: the workaround that lets the venue select hand the form to its provider's
-     * filter (an entity select does that only for a provider with a FilterInjectableRef).
+     * The 31 expressions of model v5 2.3 (23 snippets, 7 classes, the context path organiserIdOfEditor). The
+     * venue select needs no workaround: an entity select hands the form to every provider that filters by
+     * expression (FB10, fixed in 0.4.0).
      */
-    static final int SNIPPETS = 24;
+    static final int SNIPPETS = 23;
     static final int CLASSES = 7;
     static final int CONTEXT_PATHS = 1;
 

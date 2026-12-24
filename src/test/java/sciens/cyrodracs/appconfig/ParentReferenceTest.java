@@ -198,6 +198,18 @@ class ParentReferenceTest {
     }
 
     @Test
+    void aReadOnlyDottedTableWithARowFormGetsNoPlusWarning() {
+        // FB9: a table with Editable false has no '+' (G9.8.4), even with a row form and AllowAdd
+        phonesReference("contact.partOf");
+        changes.apply(() -> mutations.setChildValues(PHONES, null, List.of(new ChildValue("Editable", "false", null))));
+        undo.add(() -> changes.apply(() -> mutations.setChildValues(PHONES, null,
+                List.of(new ChildValue("Editable", "true", null)))));
+        assertNotNull(store.getAppConfig().getDataForms().get("contactForm").getElements().get("phones")
+                .getDataFormRef(), "the row form stays");
+        assertFalse(hasIssue("PARENT_REFERENCE_DOTTED_WITH_ADD"), store.getIssues().toString());
+    }
+
+    @Test
     void aBindingOnTheParentReferenceIsHinted() {
         changes.apply(() -> mutations.addNode(new AddNodeRequest(PHONES, "ContextBinding", "prBinding", null)));
         long binding = tx.execute(s -> objects.findAll().stream()

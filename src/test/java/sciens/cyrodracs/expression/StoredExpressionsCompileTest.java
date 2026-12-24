@@ -68,8 +68,8 @@ class StoredExpressionsCompileTest {
             if (!r.valid()) failures.add(e.getCode() + " (" + e.getId() + "): " + r.errors());
         }
         assertEquals(List.of(), failures, "stored expression bodies that do not compile");
-        // the demo's configuration (model v5 2.3 plus formContextOn) and the test configuration (section 3)
-        assertEquals(Map.of("app INJECTABLE_CLASS", 7, "app INJECTABLE_SNIPPET", 24,
+        // the demo's configuration (model v5 2.3) and the test configuration (section 3)
+        assertEquals(Map.of("app INJECTABLE_CLASS", 7, "app INJECTABLE_SNIPPET", 23,
                 "test INJECTABLE_CLASS", 2, "test INJECTABLE_SNIPPET", 5), withZeros(counted), counted.toString());
     }
 

@@ -162,16 +162,14 @@ class FilteredEntitySelectEndToEndTest {
     }
 
     @Test
-    void aScalarValueFilterSeesNoEditorWithoutFormContext_pinsFB10() {
+    void aScalarValueFilterSeesTheEditorWithoutAnInjectableFilter() {
         // tVenuesByScalar compares the address's contact with the SCALAR_VALUE
         // snippet tOrganiserIdScalar (the organiser of the event's series).
-        // The provider has no FilterInjectableRef, so the select hands it no
-        // form (framework bug FB10): the snippet sees no editor, gives null,
-        // and no address matches. Once FB10 is fixed: Donau's 2 addresses for
-        // event 8 (as the real eventForm.venue, whose provider has the
-        // workaround formContextOn: SliceConfigurationTests).
+        // The provider has no FilterInjectableRef, only the expression in its
+        // condition; the select still hands it the form (FB10, fixed in 0.4.0):
+        // event 8's series is organised by Donau Software, which has 2 addresses.
         var venues = entitySelectService.candidatesFor("tFilterValues", "tVenueScalar", 8L, Map.of(), null, 50);
-        assertEquals(0L, venues.getTotalCount(), "pins FB10");
+        assertEquals(2L, venues.getTotalCount(), "Donau Software's addresses");
     }
 
     @Test

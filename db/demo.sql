@@ -12,8 +12,8 @@
 -- entities of model v5.
 -- Configuration (playground model v5 2.1-2.5): the slice "Contacts" (phase D1b)
 -- and, since phase D4b, the events and the contact's dates: 10 forms, 22
--- providers, 7 renderers, 32 expressions (24 snippets, 7 classes, 1 context path;
--- the 31 of model v5 and the workaround formContextOn of venuesOfOrganiser),
+-- providers, 7 renderers, 31 expressions (23 snippets, 7 classes, 1 context path;
+-- those of model v5; the workaround formContextOn left with FB10 in 0.4.0),
 -- the menu (welcome and limits pages, groups Contacts and Events, each with its
 -- Filter examples, Master data; 20 lists, 4 static pages), config rows ids
 -- 1-1640 in tree order (the tree is read by id: elements, columns and menu
@@ -209,11 +209,6 @@ INSERT INTO app_config_object VALUES(107,'organiserIdOfEditor',NULL,1,64);
 INSERT INTO app_config_object VALUES(108,'CONTEXT_PATH','CONTEXT_PATH',107,65);
 INSERT INTO app_config_object VALUES(109,'editor.series.organiser.id',NULL,107,66);
 INSERT INTO app_config_object VALUES(110,'eventForm.venue: the id of the organiser of the event''s series, three steps through getters (filter value of the provider venuesOfOrganiser)',NULL,107,68);
-INSERT INTO app_config_object VALUES(111,'formContextOn',NULL,1,64);
-INSERT INTO app_config_object VALUES(112,'INJECTABLE_SNIPPET','INJECTABLE_SNIPPET',111,65);
-INSERT INTO app_config_object VALUES(113,'FILTER','FILTER',111,67);
-INSERT INTO app_config_object VALUES(114,'setResult(null);',NULL,111,66);
-INSERT INTO app_config_object VALUES(115,'venuesOfOrganiser: workaround, adds no condition. An entity select hands the form (editor) to its provider''s filter only when the provider has a FilterInjectableRef; without this one the value organiserIdOfEditor would see no editor and the venue select would stay empty (framework bug, found in phase D4b)',NULL,111,68);
 INSERT INTO app_config_object VALUES(116,'eventDateInYear',NULL,1,64);
 INSERT INTO app_config_object VALUES(117,'INJECTABLE_SNIPPET','INJECTABLE_SNIPPET',116,65);
 INSERT INTO app_config_object VALUES(118,'BOOLEAN_VALUE','BOOLEAN_VALUE',116,67);
@@ -432,7 +427,6 @@ INSERT INTO app_config_object VALUES(330,'COMPARISON','COMPARISON',329,16);
 INSERT INTO app_config_object VALUES(331,'contact.id',NULL,329,17);
 INSERT INTO app_config_object VALUES(332,'EQUALS','EQUALS',329,18);
 INSERT INTO app_config_object VALUES(333,'organiserIdOfEditor',NULL,329,62);
-INSERT INTO app_config_object VALUES(334,'formContextOn',NULL,327,63);
 INSERT INTO app_config_object VALUES(335,'sortByCity',NULL,327,22);
 INSERT INTO app_config_object VALUES(336,'city',NULL,335,23);
 INSERT INTO app_config_object VALUES(337,'ASC','ASC',335,24);

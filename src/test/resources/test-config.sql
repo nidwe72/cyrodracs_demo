@@ -28,7 +28,7 @@
 -- tExpressionProviderList: ListViewExpressionFilterTest,
 -- StoredExpressionsCompileTest; tSearch: SearchableSelectTest; tValidity and
 -- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue:
--- FilteredEntitySelectEndToEndTest (pins FB10 and gap 5); tLabel, tLabelList
+-- FilteredEntitySelectEndToEndTest (FB10 fixed; pins gap 5); tLabel, tLabelList
 -- and tLabels: LabelRenderingTest. The demo's TestConfigurationTests checks the rows themselves.
 
 DELETE FROM app_config_object WHERE id >= 100000;
@@ -144,9 +144,9 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 
 -- Filter values computed by expressions. Form tFilterValues on events: the
 -- venue select's provider compares the address's contact with a SCALAR_VALUE
--- snippet (the organiser of the event's series). Note: the provider has no
--- FilterInjectableRef, so an entity select hands it no form (framework bug
--- FB10, found in D4b): the scalar then sees no editor. Form tListValue (no
+-- snippet (the organiser of the event's series). The provider has no
+-- FilterInjectableRef, only the expression in its condition; the select still
+-- hands it the form (FB10, fixed in 0.4.0). Form tListValue (no
 -- entity, not saved: an event has no tags, and an element without binding
 -- in a form with an entity is checked as an attribute of its code): the tag
 -- select's provider takes the tag ids from a LIST_VALUE snippet with the

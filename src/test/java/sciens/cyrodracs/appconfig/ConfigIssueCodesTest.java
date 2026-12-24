@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
 import sciens.cyrodracs.appconfig.persistence.AppConfigTypeRepository;
+import sciens.cyrodracs.appconfig.service.AppConfigMutationService;
+import sciens.cyrodracs.appconfig.web.UpdateNodeRequest;
 
 import java.util.List;
 
@@ -17,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * section 3 and 7, phase D6c): one broken row each, written straight into
  * the test database (as a hand edit or an old database would), then the
  * configuration is reloaded and must report the issue on that row without
- * failing; the row is deleted afterwards. Four codes do that; MISSING_TYPE
- * cannot be reached and its row stops the reload (pins FB11). The rows get ids from
+ * failing; the row is deleted afterwards. MISSING_TYPE too since FB11 was
+ * fixed in 0.4.0 (a missing type row reads as no type). The rows get ids from
  * {@link #FIRST_ID}, above the test-only configuration.
  */
 @SpringBootTest
@@ -32,6 +34,7 @@ class ConfigIssueCodesTest {
     @Autowired AppConfigTypeRepository types;
     @Autowired EntityManager entityManager;
     @Autowired TransactionTemplate tx;
+    @Autowired AppConfigMutationService mutations;
 
     @AfterEach
     void cleanUp() {
@@ -70,21 +73,40 @@ class ConfigIssueCodesTest {
     }
 
     /**
-     * Pins framework bug FB11 (found in D6c): MISSING_TYPE cannot be reached from the database. The type's
-     * code is NOT NULL, and a row whose type id names no type row stops the reload: the eager type reference
-     * throws while the rows are read, before the tree builder can report the row. The live configuration
-     * stays as it was; a backend started on such a database would not start. When FB11 is fixed, this test
-     * should expect "WARNING MISSING_TYPE" on the row instead.
+     * FB11 (fixed in 0.4.0): a row whose type id names no type row reads as "no type". The reload does not
+     * fail; the tree builder reports the row once as MISSING_TYPE and leaves it out (a backend started on
+     * such a database starts: the load at start is the same reload).
      */
     @Test
-    void missingType_pinsFB11() {
-        String before = store.getVersion();
+    void missingType() {
         insert(FIRST_ID, "issueNoType", null, root(), NO_TYPE);
-        RuntimeException e = assertThrows(RuntimeException.class, () -> store.reload());
-        assertTrue(e.getMessage().contains("No row with the given identifier exists for entity "
-                + "[sciens.cyrodracs.appconfig.persistence.AppConfigTypeEntity with id '" + NO_TYPE + "']"),
-                e.getMessage());
-        assertEquals(before, store.getVersion(), "the live configuration is unchanged");
+        assertIssue("WARNING MISSING_TYPE " + FIRST_ID);
+        assertEquals(List.of("WARNING MISSING_TYPE " + FIRST_ID), issuesFrom(FIRST_ID), "reported exactly once");
+    }
+
+    /** A form child goes through the builder's type lookup up to three times: still one issue (FB11). */
+    @Test
+    void missingTypeUnderAFormIsReportedOnce() {
+        Long form = store.getAppConfig().getDataForms().get("tValidity").getId();
+        insert(FIRST_ID, "issueNoTypeChild", null, form, NO_TYPE);
+        assertIssue("WARNING MISSING_TYPE " + FIRST_ID);
+        assertEquals(List.of("WARNING MISSING_TYPE " + FIRST_ID), issuesFrom(FIRST_ID), "reported exactly once");
+    }
+
+    /**
+     * The config editor cannot change or copy a typeless row, so its type number stays for whoever repairs
+     * the database (FB11): the row is not in the configuration tree, the repository does not find it by id
+     * ("Node not found"), and the service refuses a typeless row it is given ("has no type").
+     */
+    @Test
+    void aTypelessRowIsNotSavedOver() {
+        insert(FIRST_ID, "issueNoType", null, root(), NO_TYPE);
+        assertThrows(IllegalArgumentException.class,
+                () -> mutations.updateNode(FIRST_ID, new UpdateNodeRequest("renamed", null)));
+        assertThrows(IllegalArgumentException.class, () -> mutations.copyNode(FIRST_ID, "copied"));
+        assertEquals(List.of("issueNoType " + NO_TYPE), tx.execute(s -> entityManager.createNativeQuery(
+                "select code || ' ' || type_id from app_config_object where id >= " + FIRST_ID)
+                .getResultList()), "the row and its type number are unchanged");
     }
 
     private void assertIssue(String expected) {
