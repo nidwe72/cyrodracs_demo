@@ -29,7 +29,8 @@
 -- StoredExpressionsCompileTest; tSearch: SearchableSelectTest; tValidity and
 -- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue:
 -- FilteredEntitySelectEndToEndTest (FB10 and FB8 fixed); tLabel, tLabelList
--- and tLabels: LabelRenderingTest. The demo's TestConfigurationTests checks the rows themselves.
+-- and tLabels: LabelRenderingTest; tDeepFilter and tDeepFilterList: a filter six
+-- groups deep (DeepTreesTest, B3). The demo's TestConfigurationTests checks the rows themselves.
 
 DELETE FROM app_config_object WHERE id >= 100000;
 
@@ -311,7 +312,38 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100725, 'col_employer', NULL, 100720, 'GridTableColumn'),
 (100726, 'employer', NULL, 100725, 'GridTableColumnKey'),
 (100727, 'Employer', NULL, 100725, 'GridTableColumnHeader'),
-(100728, 'tLabel', NULL, 100725, 'GridTableColumnRendererRef');
+(100728, 'tLabel', NULL, 100725, 'GridTableColumnRendererRef'),
+
+-- A filter nested deep: tDeepFilter's AND group holds an OR group, and so on,
+-- six groups, then the condition kind = ORGANISATION on level 7 (library gap
+-- B3: the web app read filter groups only 5 levels deep); the list
+-- tDeepFilterList shows its 10 organisations.
+(100800, 'tDeepFilter', NULL, -1, 'EntityProvider'),
+(100801, 'CONTACT', 'CONTACT', 100800, 'EntityProviderEntityType'),
+(100810, 'tDeep1', NULL, 100800, 'FilterNode'),
+(100811, 'AND_GROUP', 'AND_GROUP', 100810, 'FilterNodeType'),
+(100820, 'tDeep2', NULL, 100810, 'FilterNode'),
+(100821, 'OR_GROUP', 'OR_GROUP', 100820, 'FilterNodeType'),
+(100830, 'tDeep3', NULL, 100820, 'FilterNode'),
+(100831, 'AND_GROUP', 'AND_GROUP', 100830, 'FilterNodeType'),
+(100840, 'tDeep4', NULL, 100830, 'FilterNode'),
+(100841, 'OR_GROUP', 'OR_GROUP', 100840, 'FilterNodeType'),
+(100850, 'tDeep5', NULL, 100840, 'FilterNode'),
+(100851, 'AND_GROUP', 'AND_GROUP', 100850, 'FilterNodeType'),
+(100860, 'tDeep6', NULL, 100850, 'FilterNode'),
+(100861, 'OR_GROUP', 'OR_GROUP', 100860, 'FilterNodeType'),
+(100870, 'isOrganisation', NULL, 100860, 'FilterNode'),
+(100871, 'COMPARISON', 'COMPARISON', 100870, 'FilterNodeType'),
+(100872, 'kind', NULL, 100870, 'FilterField'),
+(100873, 'EQUALS', 'EQUALS', 100870, 'FilterOperator'),
+(100874, 'ORGANISATION', NULL, 100870, 'FilterValue'),
+(100880, 'tDeepFilterList', NULL, 100600, 'ViewNode'),
+(100881, 'tDeepFilterList_type', 'ENTITY_LIST', 100880, 'ViewNodeType'),
+(100882, 'Deep filter', NULL, 100880, 'ViewNodeLabel'),
+(100883, 'tDeepFilter', NULL, 100880, 'ViewNodeProviderRef'),
+(100884, 'col_name', NULL, 100880, 'TableColumn'),
+(100885, 'name', NULL, 100884, 'TableColumnKey'),
+(100886, 'Name', NULL, 100884, 'TableColumnHeader');
 
 INSERT INTO app_config_object (id, code, enum_value, parent_object_id, type_id)
 SELECT r.id, r.code, r.enum_value,

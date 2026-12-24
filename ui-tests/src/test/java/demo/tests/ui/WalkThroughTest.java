@@ -35,9 +35,6 @@ import java.util.Set;
  * <p>Left out, because the testkit's walker (framework 0.3.0) cannot do them
  * yet; each is named in the phase report as a testkit gap:
  * <ul>
- *   <li>views the web app does not show: the library reads the view tree 5
- *       levels deep (bug-fix plan B3), the test configuration's tLevel5 sits
- *       on level 6 ({@link AppLoadsTest#deepMenuShowsFiveLevels} pins it);</li>
  *   <li>creating a record (list "+" or GRID "+") on a form with a mandatory
  *       field behind a visibility rule: the walker fills no field with a
  *       visibility rule, so Submit is refused in the browser and no save is
@@ -96,8 +93,8 @@ class WalkThroughTest {
         FlutterUi.open(page);
     }
 
-    /** The view codes the web app's menu shows (5 levels, see the class comment). */
-    static final Set<String> SHOWN = AppLoadsTest.menuCodes(AppLoadsTest.LIBRARY_LEVELS);
+    /** The view codes the web app's menu shows: every view node, at any depth (B3 closed). */
+    static final Set<String> SHOWN = AppLoadsTest.menuCodes();
 
     /** A form the walker can fill for a new record: no mandatory field behind a visibility rule. */
     static boolean fillable(String formCode) {

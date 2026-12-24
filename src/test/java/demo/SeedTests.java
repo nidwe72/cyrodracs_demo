@@ -204,15 +204,14 @@ class SeedTests {
         // LabelRenderingTest), since BF3 without gaps 5 (IN with a list: FilteredEntitySelectEndToEndTest) and 15
         // (the runner's rule V0067: MigrationsAppliedTest), since BF4 without gap 11 (entity defaults on new
         // records: NewRecordDefaultsTest), since BF5 without gaps 7 (decimals keep their scale:
-        // SliceConfigurationTests) and 18 (unique rules without column names: UniqueConstraintSaveTest); the
-        // numbers stay
-        assertEquals(11, numbered.size(),
-                "the gaps of model v5 section 8 and the menu depth, without 1, 5, 7, 11, 13, 15, 16, 18");
-        for (String closed : List.of("1", "5", "7", "11", "13", "15", "16", "18")) {
+        // SliceConfigurationTests) and 18 (unique rules without column names: UniqueConstraintSaveTest), since
+        // BF6 without gap 19 (the menu depth: DeepTreesTest, AppLoadsTest); the numbers stay
+        assertEquals(10, numbered.size(),
+                "the gaps of model v5 section 8, without 1, 5, 7, 11, 13, 15, 16, 18 and the menu depth 19");
+        for (String closed : List.of("1", "5", "7", "11", "13", "15", "16", "18", "19")) {
             assertFalse(numbered.contains(closed), "gap " + closed + " is closed");
         }
         assertTrue(limits.contains("17. The framework does not stop records from pointing at each other"), limits);
-        assertTrue(limits.contains("19. The menu shows five levels"), limits);
         assertTrue(limits.contains("9. The slider and the rating have fixed ranges (0 to 100, 1 to 5).\n"),
                 "gap 9 keeps only the fixed ranges: " + limits);
         assertFalse(welcome.contains("phase D1c") || limits.contains("phase D1c"), "placeholder texts left");

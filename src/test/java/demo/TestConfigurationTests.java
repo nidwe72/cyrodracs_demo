@@ -43,16 +43,17 @@ class TestConfigurationTests {
     /** First id of the test-only rows (test-config.sql deletes and inserts from here). */
     static final long FIRST_ID = 100000L;
 
-    /** Rows of test-config.sql (its check line compares the same count). */
-    static final int ROWS = 221;
+    /** Rows of test-config.sql (its check line compares the same count; 247 since BF6 added the deep filter). */
+    static final int ROWS = 247;
 
     static final List<String> FORMS = List.of("tFields", "tSearch", "tValidity", "tLockedPrice", "tFilterValues",
             "tListValue", "tLabels");
-    static final List<String> PROVIDERS = List.of("tVenuesByScalar", "tTagsByListValue");
+    static final List<String> PROVIDERS = List.of("tVenuesByScalar", "tTagsByListValue", "tDeepFilter");
     static final List<String> RENDERERS = List.of("tBareCountryCaption", "tLabel");
     static final List<String> EXPRESSIONS = List.of("tTypeNotOther", "tStreetCheck", "tStreetVisibleByCity",
             "tNeverEditable", "tAlwaysInvalid", "tOrganiserIdScalar", "tTagIdsList");
-    static final List<String> LISTS = List.of("tFieldsList", "tLevel5", "tExpressionProviderList", "tLabelList");
+    static final List<String> LISTS = List.of("tFieldsList", "tLevel5", "tExpressionProviderList", "tLabelList",
+            "tDeepFilterList");
 
     /**
      * The config issues the test rows are meant to raise (model v5 section 3), in the checker's order: the
@@ -142,7 +143,8 @@ class TestConfigurationTests {
         assertEquals("Framework tests", tests.getLabel());
         List<String> lists = new ArrayList<>();
         collectLists(tests, 1, lists);
-        assertEquals(List.of("tFieldsList", "tLevel5@5", "tExpressionProviderList", "tLabelList"), lists);
+        assertEquals(List.of("tFieldsList", "tLevel5@5", "tExpressionProviderList", "tLabelList", "tDeepFilterList"),
+                lists);
         for (String list : LISTS) {
             var page = assertDoesNotThrow(() -> viewData.getDataPaged(list, 0, 10), list);
             assertNotNull(page.items(), list);

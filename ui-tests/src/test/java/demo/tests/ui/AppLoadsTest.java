@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The demo app loads (playground model v5 D9; photracs' AppLoadsTest on the
  * demo): the menu shows every view node of the configuration (the test
- * configuration's group nests 5 levels deep), the app bar and the browser tab
+ * configuration's group nests 6 levels deep), the app bar and the browser tab
  * show the application's name, and the contact list shows the seed of the
  * dump (canary: the run built the right database).
  */
@@ -39,60 +39,68 @@ class AppLoadsTest {
         FlutterUi.open(page);
     }
 
-    /** How deep the web app reads the view tree (library, bug-fix plan B3: the levels are written out). */
-    static final int LIBRARY_LEVELS = 5;
-
-    /** The view tree down to {@code levels} levels. */
-    static JsonArray viewTree(int levels) {
-        String fields = "code";
-        for (int i = 1; i < levels; i++) fields = "code children { " + fields + " }";
-        return GraphQl.query("{ appConfig { viewTree { " + fields + " } } }", Map.of())
-                .getAsJsonObject("appConfig").getAsJsonArray("viewTree");
+    /**
+     * Every view node of the configuration at every depth, as the backend's flat list
+     * ({@code viewNodes}: code, id and the parent's id; library gap B3 closed in BF5/BF6 of the bug run).
+     */
+    static JsonArray viewNodes() {
+        return GraphQl.query("{ appConfig { viewNodes { id parentId code } } }", Map.of())
+                .getAsJsonObject("appConfig").getAsJsonArray("viewNodes");
     }
 
-    /** The codes of the view tree down to {@code levels} levels. */
-    static Set<String> menuCodes(int levels) {
+    /** The codes of every view node. */
+    static Set<String> menuCodes() {
         Set<String> codes = new LinkedHashSet<>();
-        collect(viewTree(levels), codes);
+        for (JsonElement v : viewNodes()) codes.add(v.getAsJsonObject().get("code").getAsString());
         return codes;
     }
 
-    private static void collect(JsonArray views, Set<String> codes) {
-        for (JsonElement v : views) {
-            JsonObject view = v.getAsJsonObject();
-            codes.add(view.get("code").getAsString());
-            if (view.has("children") && view.get("children").isJsonArray()) collect(view.getAsJsonArray("children"), codes);
+    /** The level of a view node: 1 on the top level, its parent's level + 1 below. */
+    static int level(JsonArray nodes, String code) {
+        Map<Long, JsonObject> byId = new java.util.HashMap<>();
+        JsonObject node = null;
+        for (JsonElement v : nodes) {
+            JsonObject o = v.getAsJsonObject();
+            byId.put(o.get("id").getAsLong(), o);
+            if (o.get("code").getAsString().equals(code)) node = o;
         }
+        assertTrue(node != null, "no view node " + code);
+        int level = 1;
+        while (node.has("parentId") && !node.get("parentId").isJsonNull()) {
+            node = byId.get(node.get("parentId").getAsLong());
+            level++;
+        }
+        return level;
     }
 
     @Test
     @Order(1)
     void menuShowsEveryViewNode(Page page) {
-        JsonArray views = viewTree(LIBRARY_LEVELS);
+        JsonArray views = viewNodes();
         assertTrue(views.size() > 0, "no view nodes in the configuration");
-        assertTrue(assertMenuNodes(page, views) > views.size(), "no view nodes below the root");
+        int roots = 0;
+        for (JsonElement v : views) {
+            JsonObject view = v.getAsJsonObject();
+            assertThat(FlutterUi.menuNode(page, view.get("code").getAsString())).isAttached();
+            if (view.get("parentId").isJsonNull()) roots++;
+        }
+        assertTrue(views.size() > roots, "no view nodes below the root");
     }
 
     /**
-     * Pins a library gap: the web app reads the view tree only 5 levels deep, so the test configuration's
-     * list tLevel5 (tTests > tMenu > tLevel2 > tLevel3 > tLevel4 > tLevel5, level 6) is in the configuration
-     * but not in the menu, while its group tLevel4 (level 5) is. A known library gap (bug-fix plan B3),
-     * fixed after the playground; the demo's limits page names it as gap 19. Until then tLevel5 stays
-     * where it is in test-config.sql, so this test turns red when the library is fixed.
+     * The menu shows a view nested at any depth (library gap B3, demo gap 19, closed): the test
+     * configuration's list tLevel5 (tTests > tMenu > tLevel2 > tLevel3 > tLevel4 > tLevel5) sits on level
+     * 6; the web app read only 5 levels before 0.4.0. The library now builds the tree from the flat list.
      */
     @Test
     @Order(4)
-    void deepMenuShowsFiveLevels(Page page) {
-        assertTrue(menuCodes(LIBRARY_LEVELS + 1).contains("tLevel5"), "tLevel5 is not on level 6 of the configuration");
+    void deepMenuShowsEveryLevel(Page page) {
+        assertEquals(6, level(viewNodes(), "tLevel5"), "tLevel5 sits on level 6 of the configuration");
         assertThat(FlutterUi.menuNode(page, "tLevel4")).isAttached();
-        FlutterUi.nextFrames(page);
-        assertEquals(0, page.getByTestId("menu.tLevel5").count(), "pins the 5-level limit: tLevel5 is shown now");
+        assertThat(FlutterUi.menuNode(page, "tLevel5")).isAttached();
     }
 
-    /**
-     * A STATIC_PAGE shows its text: the limits page, whose last entry names the menu depth of
-     * {@link #deepMenuShowsFiveLevels} (gap 19, since phase D9b).
-     */
+    /** A STATIC_PAGE shows its text: the limits page. */
     @Test
     @Order(5)
     void staticPageShowsItsText(Page page) {
@@ -100,21 +108,7 @@ class AppLoadsTest {
         FlutterUi.scrollMenuIntoWindow(node);
         FlutterUi.doubleTap(page, node);
         assertThat(FlutterUi.textOnPage(page, "These are known gaps")).isAttached();
-        assertThat(FlutterUi.textOnPage(page, "19. The menu shows five levels")).isAttached();
-    }
-
-    /** Asserts a menu node for every view in the tree; returns how many there are. */
-    private static int assertMenuNodes(Page page, JsonArray views) {
-        int count = 0;
-        for (JsonElement v : views) {
-            JsonObject view = v.getAsJsonObject();
-            assertThat(FlutterUi.menuNode(page, view.get("code").getAsString())).isAttached();
-            count++;
-            if (view.has("children") && view.get("children").isJsonArray()) {
-                count += assertMenuNodes(page, view.getAsJsonArray("children"));
-            }
-        }
-        return count;
+        assertThat(FlutterUi.textOnPage(page, "17. The framework does not stop records")).isAttached();
     }
 
     @Test
