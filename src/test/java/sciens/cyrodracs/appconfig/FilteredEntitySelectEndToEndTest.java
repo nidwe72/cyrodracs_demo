@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
+import sciens.cyrodracs.appconfig.service.AppConfigChangeService;
+import sciens.cyrodracs.appconfig.service.AppConfigMutationService;
 import sciens.cyrodracs.appconfig.service.DataFormPersistenceService;
+import sciens.cyrodracs.appconfig.web.ChildValue;
 import sciens.cyrodracs.appconfig.service.DataFormSaveService;
 import sciens.cyrodracs.appconfig.service.EntitySelectService;
 import sciens.cyrodracs.appconfig.service.ViewDataService;
@@ -47,6 +50,8 @@ class FilteredEntitySelectEndToEndTest {
     @Autowired ViewDataService viewData;
     @Autowired EntityManager entityManager;
     @Autowired TransactionTemplate tx;
+    @Autowired AppConfigChangeService changes;
+    @Autowired AppConfigMutationService mutations;
 
     private final List<Runnable> undo = new ArrayList<>();
 
@@ -173,10 +178,59 @@ class FilteredEntitySelectEndToEndTest {
     }
 
     @Test
-    void aListValueForInGivesNoRows_pinsGap5() {
-        // tTagsByListValue: id IN the LIST_VALUE snippet tTagIdsList (tags 1 and 2).
-        // Today the IN is empty (model v5 gap 5): no tag. Once fixed: VIP and Press.
+    void aListValueForInGivesItsList() {
+        // tTagsByListValue: id IN the LIST_VALUE snippet tTagIdsList (tags 1 and 2):
+        // the list goes into IN's values (FB8, fixed in 0.4.0; was model v5 gap 5)
         var tags = entitySelectService.candidatesFor("tListValue", "tTagsByList", null, Map.of(), null, 50);
-        assertEquals(0L, tags.getTotalCount(), "pins gap 5");
+        assertEquals(List.of("Press", "VIP"), labels(tags));
+        assertTrue(appConfigStore.getIssues().stream().noneMatch(i -> i.code().equals("LIST_VALUE_WITHOUT_IN")
+                || i.code().equals("IN_WITHOUT_LIST_VALUE")), "the matching pairs give no warning");
+    }
+
+    @Test
+    void anEmptyOrNullListForInGivesNoRows() {
+        // FB8: no "in ()": an empty list (and null, which a list snippet turns into one) matches no row
+        for (String body : List.of("setResult(new ArrayList());", "setResult(null);")) {
+            setChild(TAG_IDS_LIST, "ExpressionBody", body, null, TAG_IDS_BODY, null);
+            var tags = entitySelectService.candidatesFor("tListValue", "tTagsByList", null, Map.of(), null, 50);
+            assertEquals(0L, tags.getTotalCount(), body);
+        }
+    }
+
+    @Test
+    void aListValueOnAnotherOperatorIsAWarning() {
+        setChild(ID_IN_LIST, "FilterOperator", "EQUALS", "EQUALS", "IN", "IN");
+        assertEquals(List.of("WARNING LIST_VALUE_WITHOUT_IN " + ID_IN_LIST), listIssues());
+    }
+
+    @Test
+    void aSingleValueOnInIsAWarningAndActsAsAListOfOne() {
+        setChild(OF_ORGANISER, "FilterOperator", "IN", "IN", "EQUALS", "EQUALS");
+        assertEquals(List.of("WARNING IN_WITHOUT_LIST_VALUE " + OF_ORGANISER), listIssues());
+        var venues = entitySelectService.candidatesFor("tFilterValues", "tVenueScalar", 8L, Map.of(), null, 50);
+        assertEquals(2L, venues.getTotalCount(), "IN with the one organiser id: Donau Software's addresses");
+    }
+
+    /** Test configuration rows (test-config.sql): the filter nodes and the list snippet. */
+    static final long OF_ORGANISER = 100452L;
+    static final long ID_IN_LIST = 100462L;
+    static final long TAG_IDS_LIST = 100560L;
+    static final String TAG_IDS_BODY =
+            "List ids = new ArrayList(); ids.add(Long.valueOf(1)); ids.add(Long.valueOf(2)); setResult(ids);";
+
+    private void setChild(long node, String type, String code, String enumValue, String oldCode, String oldEnum) {
+        changes.apply(() -> mutations.setChildValues(node, null, List.of(new ChildValue(type, code, enumValue))));
+        undo.add(() -> changes.apply(() -> mutations.setChildValues(node, null,
+                List.of(new ChildValue(type, oldCode, oldEnum)))));
+    }
+
+    private List<String> listIssues() {
+        return appConfigStore.getIssues().stream()
+                .filter(i -> i.code().equals("LIST_VALUE_WITHOUT_IN") || i.code().equals("IN_WITHOUT_LIST_VALUE"))
+                .map(i -> i.severity() + " " + i.code() + " " + i.nodeId()).toList();
+    }
+
+    private static List<String> labels(EntitySelectCandidates c) {
+        return c.getItems().stream().map(o -> o.getLabel()).sorted().toList();
     }
 }

@@ -200,11 +200,13 @@ class SeedTests {
         }
         // the 18 gaps of model v5 section 8, since D9b the menu depth (the library reads 5 levels), since DF3
         // without gap 16 (it does not occur, UniqueConstraintSaveTest), since BF1 without gaps 1 and 13 (labels:
-        // LabelRenderingTest); the numbers stay
-        assertEquals(16, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 13, 16");
-        assertFalse(numbered.contains("1") || numbered.contains("13") || numbered.contains("16"), "gaps 1, 13, 16 are closed");
-        assertTrue(limits.contains("15. A framework migration script")
-                && limits.contains("17. The framework does not stop records from pointing at each other"), limits);
+        // LabelRenderingTest), since BF3 without gaps 5 (IN with a list: FilteredEntitySelectEndToEndTest) and 15
+        // (the runner's rule V0067: MigrationsAppliedTest); the numbers stay
+        assertEquals(14, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 5, 13, 15, 16");
+        for (String closed : List.of("1", "5", "13", "15", "16")) {
+            assertFalse(numbered.contains(closed), "gap " + closed + " is closed");
+        }
+        assertTrue(limits.contains("17. The framework does not stop records from pointing at each other"), limits);
         assertTrue(limits.contains("19. The menu shows five levels"), limits);
         assertFalse(welcome.contains("phase D1c") || limits.contains("phase D1c"), "placeholder texts left");
     }

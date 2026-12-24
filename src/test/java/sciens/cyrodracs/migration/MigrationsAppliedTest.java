@@ -150,6 +150,50 @@ class MigrationsAppliedTest {
         assertTrue(why.contains("ledger rows that match no file"), why);
     }
 
+    /**
+     * Rule V0067 of the runner (bug fix FB5, 0.4.0): V0067 needs no application script 0066. On a copy
+     * without its ledger row the runner applies it in both cases, with the file's sha256 in the ledger:
+     * type rows still naming the old enum are changed, rows that already carry the new java type (the
+     * type seeder did it) stay as they are.
+     */
+    @Test
+    void theRunnerAppliesV0067WithoutTheApplicationScript0066(@TempDir Path tmp) throws Exception {
+        String sha = MigrationLedger.scripts().values().stream().filter(sc -> sc.version().equals("V0067"))
+                .findFirst().orElseThrow().sha256();
+        for (boolean oldTypes : List.of(true, false)) {
+            Path db = Files.copy(Path.of(testDb()), tmp.resolve("v0067-" + oldTypes + ".db"));
+            try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db)) {
+                assertFalse(c.createStatement().executeQuery(
+                        "SELECT 1 FROM db_migration WHERE substr(version, 2) = '0066'").next(), "the demo has no 0066");
+                c.createStatement().executeUpdate("DELETE FROM db_migration WHERE version = 'V0067'");
+                if (oldTypes) {
+                    c.createStatement().executeUpdate("UPDATE app_config_type SET java_type = '" + OLD_KIND_TYPE
+                            + "' WHERE code IN " + KINDS);
+                }
+            }
+            ProcessBuilder pb = new ProcessBuilder("python3",
+                    Workspace.resolve("cyrodracs/tools/apply_migrations.py").toString(), db.toString())
+                    .redirectErrorStream(true);
+            pb.environment().put("BACKUPS", tmp.resolve("backups").toString());
+            Process p = pb.start();
+            String out = output(p);
+            assertEquals(0, p.exitValue(), out);
+            assertTrue(out.contains("changed " + (oldTypes ? 3 : 0) + " type rows"), out);
+            try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db)) {
+                var rs = c.createStatement().executeQuery("SELECT sha256 FROM db_migration WHERE version = 'V0067'");
+                assertTrue(rs.next(), out);
+                assertEquals(sha, rs.getString(1), "the ledger row carries the file's sha256");
+                var kinds = c.createStatement().executeQuery("SELECT COUNT(*) FROM app_config_type WHERE code IN "
+                        + KINDS + " AND java_type = 'java.lang.String'");
+                assertEquals(3, kinds.getInt(1), "the three kinds store text");
+                assertEquals(List.of(), MigrationLedger.problems(c), "the ledger fits the scripts again");
+            }
+        }
+    }
+
+    private static final String OLD_KIND_TYPE = "sciens.cyrodracs.appconfig.DataFormEntityType";
+    private static final String KINDS = "('DataFormEntityType', 'EntityProviderEntityType', 'EntityRendererEntityType')";
+
     private static String python(String... args) throws Exception {
         List<String> cmd = new ArrayList<>(List.of("python3",
                 Workspace.resolve("cyrodracs/tools/apply_migrations.py").toString()));

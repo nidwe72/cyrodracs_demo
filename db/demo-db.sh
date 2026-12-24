@@ -34,13 +34,8 @@
 #      dump is the backup). The runner comes from the framework's working tree,
 #      so the script warns when the demo's private switch is off and
 #      ../cyrodracs/pom.xml carries another version than the one pom.xml names.
-#   3. Workaround of the .py predecessor rule (model v5 5.4, a framework bug
-#      fixed after the playground): a framework V<n> .py script needs number
-#      n-1 in the ledger, of any letter, and stops with "V<n>: needs <n-1>" when
-#      n-1 is an application number the demo does not have. Then this script
-#      inserts a temporary ledger row A<n-1>, runs V<n> directly (it writes its
-#      own ledger row), deletes the temporary row and runs the runner again.
-#      The temporary row never stays (the runner refuses rows without a file).
+#      V0067, which once needed photracs' script 0066, runs through the
+#      runner's rule V0067 (bug fix FB5, 0.4.0); the demo needs no workaround.
 #
 # sqlite3 is pinned (REAL and multi-line string formats of .dump changed
 # between releases): dump refuses another version (override:
@@ -139,11 +134,8 @@ check_runner_version() {
   fi
 }
 
-# runner output on the .py predecessor stop: "V0067: needs 0066"
-PRED_STOP='^V([0-9]{4}): needs ([0-9]{4})$'
-
 build() {
-  local target="$1" ws fw runner tmpdb out code pass=0
+  local target="$1" ws fw runner tmpdb out code
   [ -f "$DUMP" ] || die "dump $DUMP not found"
   check_sqlite warn
   ws="$(find_workspace)" || exit 2
@@ -155,27 +147,9 @@ build() {
   local tmpdir; new_tmp; tmpdir="$NEW_TMP"
   tmpdb="$tmpdir/$(basename -- "$target")"
   sqlite3 -bail "$tmpdb" < "$DUMP" || die "reading the dump failed"
-  while :; do
-    out="$(BACKUPS="$tmpdir/backups" "$runner" "$tmpdb" 2>&1)"; code=$?
-    printf '%s\n' "$out" | grep -v '^backup ' | sed 's/^/  /'
-    [ "$code" -eq 0 ] && break
-    local stop; stop="$(printf '%s\n' "$out" | grep -E "$PRED_STOP" | head -1)"
-    [ -n "$stop" ] || die "the migration runner failed (exit $code)"
-    pass=$((pass + 1)); [ "$pass" -le 20 ] || die "the .py workaround loops"
-    local n prev script
-    n="$(printf '%s' "$stop" | sed -E "s/$PRED_STOP/\1/")"
-    prev="$(printf '%s' "$stop" | sed -E "s/$PRED_STOP/\2/")"
-    script="$(ls "$fw"/framework/src/main/resources/db/migrations/V"$n"__*.py 2>/dev/null | head -1)"
-    [ -n "$script" ] || die "V$n stopped with 'needs $prev', but no V$n .py script was found"
-    echo "  workaround (.py predecessor rule): temporary ledger row A$prev, run $(basename "$script") directly"
-    sqlite3 -bail "$tmpdb" "INSERT INTO db_migration(version, name, sha256, applied_at)
-        VALUES ('A$prev', 'demo_db_temporary_predecessor', '-', datetime('now'));" \
-      || die "cannot insert the temporary ledger row A$prev"
-    PYTHONDONTWRITEBYTECODE=1 python3 "$script" "$tmpdb"; code=$?
-    sqlite3 -bail "$tmpdb" "DELETE FROM db_migration WHERE version = 'A$prev';" \
-      || die "cannot delete the temporary ledger row A$prev from $tmpdb"
-    [ "$code" -eq 0 ] || die "$(basename "$script") failed"
-  done
+  out="$(BACKUPS="$tmpdir/backups" "$runner" "$tmpdb" 2>&1)"; code=$?
+  printf '%s\n' "$out" | grep -v '^backup ' | sed 's/^/  /'
+  [ "$code" -eq 0 ] || die "the migration runner failed (exit $code)"
   mv -f "$tmpdb" "$target" || die "cannot move the new database to $target"
   echo "demo-db: built $target from $(basename "$DUMP")"
 }

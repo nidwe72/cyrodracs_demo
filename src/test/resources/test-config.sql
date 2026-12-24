@@ -28,7 +28,7 @@
 -- tExpressionProviderList: ListViewExpressionFilterTest,
 -- StoredExpressionsCompileTest; tSearch: SearchableSelectTest; tValidity and
 -- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue:
--- FilteredEntitySelectEndToEndTest (FB10 fixed; pins gap 5); tLabel, tLabelList
+-- FilteredEntitySelectEndToEndTest (FB10 and FB8 fixed); tLabel, tLabelList
 -- and tLabels: LabelRenderingTest. The demo's TestConfigurationTests checks the rows themselves.
 
 DELETE FROM app_config_object WHERE id >= 100000;
@@ -150,8 +150,8 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 -- entity, not saved: an event has no tags, and an element without binding
 -- in a form with an entity is checked as an attribute of its code): the tag
 -- select's provider takes the tag ids from a LIST_VALUE snippet with the
--- operator IN, which today gives an empty IN and no rows (model v5 gap 5; a
--- test pins it).
+-- operator IN: the list goes into IN's values (FB8, fixed in 0.4.0; was model
+-- v5 gap 5): VIP and Press.
 (100400, 'tFilterValues', NULL, -1, 'DataForm'),
 (100401, 'tFilterValues_entity', 'EVENT', 100400, 'DataFormEntityType'),
 (100402, 'Framework test filter values', NULL, 100400, 'DataFormLabel'),
@@ -218,7 +218,7 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100561, 'INJECTABLE_SNIPPET', 'INJECTABLE_SNIPPET', 100560, 'ExpressionType'),
 (100562, 'LIST_VALUE', 'LIST_VALUE', 100560, 'InjectableBaseClass'),
 (100563, 'List ids = new ArrayList(); ids.add(Long.valueOf(1)); ids.add(Long.valueOf(2)); setResult(ids);', NULL, 100560, 'ExpressionBody'),
-(100564, 'Test: the tag ids 1 and 2, a LIST_VALUE snippet for the operator IN of tTagsByListValue (gives an empty IN today, model v5 gap 5)', NULL, 100560, 'ExpressionDescription'),
+(100564, 'Test: the tag ids 1 and 2, a LIST_VALUE snippet for the operator IN of tTagsByListValue (VIP and Press)', NULL, 100560, 'ExpressionDescription'),
 
 -- Menu group "Framework tests" (last in the menu: highest ids).
 (100600, 'tTests', NULL, -1, 'ViewNode'),
