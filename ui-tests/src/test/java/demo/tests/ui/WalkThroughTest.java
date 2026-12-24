@@ -30,18 +30,10 @@ import java.util.Set;
  * read-only tables. What is walked comes from the configuration (testkit
  * {@link WalkThrough}); this class only adds the demo's value hints and its
  * known gaps. The test configuration's lists (menu group "Framework tests",
- * src/test/resources/test-config.sql) are walked too.
- *
- * <p>Left out, because the testkit's walker (framework 0.3.0) cannot do them
- * yet; each is named in the phase report as a testkit gap:
- * <ul>
- *   <li>creating a record (list "+" or GRID "+") on a form with a mandatory
- *       field behind a visibility rule: the walker fills no field with a
- *       visibility rule, so Submit is refused in the browser and no save is
- *       sent (contactForm: the person and organisation fields by kind);</li>
- *   <li>creating a record in a list where the walker cannot find it again
- *       ({@link #NOT_FOUND_AFTER_SAVE}).</li>
- * </ul>
+ * src/test/resources/test-config.sql) are walked too. Since BF7 (TK1-TK3)
+ * nothing is left out for the walker's sake: it fills the fields a visibility
+ * rule shows (a new contact), finds a new registration through the filter of
+ * its event column, and accepts contactForm.created, locked by Editable false.
  */
 @UiTest
 @Order(120)
@@ -55,13 +47,8 @@ class WalkThroughTest {
             // phoneNumberValid: digits, spaces and + / - only
             "phoneNumberForm.number", "+43 732 1234-5");
 
-    /**
-     * Checks known to fail, with the gap or bug that explains them (KnownGaps keys). The walker's lock
-     * check knows editability rules but not a configured {@code Editable} false: contactForm.created
-     * is locked on purpose (model v5 2.4), so every list that opens contactForm ends as skipped.
-     */
-    static final Map<String, String> KNOWN_GAPS = Map.of(
-            "locked:contactForm.created", "testkit: the lock check ignores Editable false; created is read-only by design");
+    /** Checks known to fail, with the gap or bug that explains them (KnownGaps keys): none. */
+    static final Map<String, String> KNOWN_GAPS = Map.of();
 
     private static final ScreenConfig CONFIG = ScreenConfig.load();
     private WalkThrough walk;
@@ -96,30 +83,13 @@ class WalkThroughTest {
     /** The view codes the web app's menu shows: every view node, at any depth (B3 closed). */
     static final Set<String> SHOWN = AppLoadsTest.menuCodes();
 
-    /** A form the walker can fill for a new record: no mandatory field behind a visibility rule. */
-    static boolean fillable(String formCode) {
-        return CONFIG.form(formCode).map(f -> f.elements().stream()
-                .noneMatch(e -> !e.isGrid() && e.editable() && e.mandatory() && e.hasVisibilityRule()))
-                .orElse(true);
-    }
-
     static List<View> lists() {
         return CONFIG.entityLists().stream().filter(v -> SHOWN.contains(v.code())).toList();
     }
 
-    /**
-     * Lists where the walker cannot find a new record: it filters a column {@code <reference>.<key>} of a
-     * chosen reference by the option's text, as if that column were a text of the referenced record.
-     */
-    static final Map<String, String> NOT_FOUND_AFTER_SAVE = Map.of(
-            "registrations", "the column event.organiser is a reference itself: its filter offers organisations,"
-                    + " the event's text matches none and no list query follows");
-
     static List<View> addableLists() {
         return lists().stream()
                 .filter(v -> v.allowAdd() && v.dataFormRef() != null)
-                .filter(v -> fillable(v.dataFormRef()))
-                .filter(v -> !NOT_FOUND_AFTER_SAVE.containsKey(v.code()))
                 .toList();
     }
 
@@ -130,7 +100,6 @@ class WalkThroughTest {
                 .filter(g -> CONFIG.listOpening(g.form().code()).isPresent())
                 // a table a visibility rule may hide is not walked (the first record may not show it)
                 .filter(g -> !g.element().hasVisibilityRule())
-                .filter(g -> fillable(g.element().dataFormRef()))
                 .toList();
     }
 
