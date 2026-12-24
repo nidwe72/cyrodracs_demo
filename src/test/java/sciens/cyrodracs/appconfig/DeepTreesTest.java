@@ -87,11 +87,11 @@ class DeepTreesTest {
                 "appConfig.entityProviders");
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) providers.stream()
                 .filter(p -> "tDeepFilter".equals(p.get("code"))).findFirst().orElseThrow().get("filterNodes");
-        assertEquals(List.of("tDeep1", "tDeep2", "tDeep3", "tDeep4", "tDeep5", "tDeep6", "isOrganisation"),
-                path(nodes, "isOrganisation"));
+        assertEquals(List.of("tDeep1", "tDeep2", "tDeep3", "tDeep4", "tDeep5", "tDeep6", "isEuMember"),
+                path(nodes, "isEuMember"));
         assertEquals("OR_GROUP", nodes.get(5).get("type"));
-        // the backend runs the deep filter: the 10 organisations of the seed
-        assertEquals(10L, (long) viewData.getDataPaged("tDeepFilterList", 0, 50).totalCount());
+        // the backend runs the deep filter: the 27 EU countries of the seed
+        assertEquals(27L, (long) viewData.getDataPaged("tDeepFilterList", 0, 50).totalCount());
         // a provider without a filter has an empty list
         assertTrue(providers.stream().filter(p -> "allContacts".equals(p.get("code"))).findFirst().orElseThrow()
                 .get("filterNodes").equals(List.of()));

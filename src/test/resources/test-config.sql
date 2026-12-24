@@ -315,11 +315,13 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100728, 'tLabel', NULL, 100725, 'GridTableColumnRendererRef'),
 
 -- A filter nested deep: tDeepFilter's AND group holds an OR group, and so on,
--- six groups, then the condition kind = ORGANISATION on level 7 (library gap
+-- six groups, then the condition euMember = true on level 7 (library gap
 -- B3: the web app read filter groups only 5 levels deep); the list
--- tDeepFilterList shows its 10 organisations.
+-- tDeepFilterList shows the 27 EU countries. On COUNTRY, not CONTACT: its
+-- list opens countryForm, which the browser walk-through walks without the
+-- known gap of contactForm.
 (100800, 'tDeepFilter', NULL, -1, 'EntityProvider'),
-(100801, 'CONTACT', 'CONTACT', 100800, 'EntityProviderEntityType'),
+(100801, 'COUNTRY', 'COUNTRY', 100800, 'EntityProviderEntityType'),
 (100810, 'tDeep1', NULL, 100800, 'FilterNode'),
 (100811, 'AND_GROUP', 'AND_GROUP', 100810, 'FilterNodeType'),
 (100820, 'tDeep2', NULL, 100810, 'FilterNode'),
@@ -332,11 +334,11 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100851, 'AND_GROUP', 'AND_GROUP', 100850, 'FilterNodeType'),
 (100860, 'tDeep6', NULL, 100850, 'FilterNode'),
 (100861, 'OR_GROUP', 'OR_GROUP', 100860, 'FilterNodeType'),
-(100870, 'isOrganisation', NULL, 100860, 'FilterNode'),
+(100870, 'isEuMember', NULL, 100860, 'FilterNode'),
 (100871, 'COMPARISON', 'COMPARISON', 100870, 'FilterNodeType'),
-(100872, 'kind', NULL, 100870, 'FilterField'),
+(100872, 'euMember', NULL, 100870, 'FilterField'),
 (100873, 'EQUALS', 'EQUALS', 100870, 'FilterOperator'),
-(100874, 'ORGANISATION', NULL, 100870, 'FilterValue'),
+(100874, 'true', NULL, 100870, 'FilterValue'),
 (100880, 'tDeepFilterList', NULL, 100600, 'ViewNode'),
 (100881, 'tDeepFilterList_type', 'ENTITY_LIST', 100880, 'ViewNodeType'),
 (100882, 'Deep filter', NULL, 100880, 'ViewNodeLabel'),
