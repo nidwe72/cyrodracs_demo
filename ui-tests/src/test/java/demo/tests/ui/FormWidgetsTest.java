@@ -197,19 +197,36 @@ class FormWidgetsTest {
     }
 
     /**
-     * Pins gap 11 of the limits page (model v5 section 8): a new form shows no entity defaults;
-     * check boxes and toggles start unticked and the slider at its minimum.
+     * A new form starts with the entity's own defaults (FB2, `dataForms.md` DF1; gap 11 of the
+     * limits page, closed): Active ticked ({@code Contact.active = true}), Newsletter unticked
+     * ({@code false}), the slider at 100 ({@code Employment.workloadPercent = 100}).
      */
     @Test
     @Order(6)
-    void newFormStartsUntickedAndAtTheMinimum(Page page) {
+    void newFormStartsWithTheEntityDefaults(Page page) {
         EntityForm contact = EntityList.open(page, "contacts").add("contactForm");
-        assertFalse(Widgets.checked(page, contact, "active"), "gap 11: Active starts unticked");
+        assertTrue(Widgets.checked(page, contact, "active"), "Active starts ticked: the entity's default");
         assertFalse(Widgets.checked(page, contact, "newsletter"));
         contact.back(0);
 
         EntityForm employment = EntityList.open(page, "employments").add("employmentForm");
-        assertEquals(0, Widgets.sliderValue(page, employment, "workload"), "gap 11: the slider starts at 0");
+        assertEquals(100, Widgets.sliderValue(page, employment, "workload"), "the slider starts at 100");
         employment.back(0);
+    }
+
+    /** A tap on the current star clears the rating (FB2, `dataForms.md` DF1.3): saved empty. */
+    @Test
+    @Order(7)
+    void aTapOnTheCurrentStarClearsTheRating(Page page) {
+        EntityForm form = Widgets.openRecord(page, "registrations", null, null, 12, "registrationForm");
+        Widgets.rate(page, form, "rating", 2);
+        saved(Widgets.save(page, form));
+        assertEquals(2, Widgets.stored("registrationForm", 12).get("rating").getAsInt());
+
+        FlutterUi.open(page);
+        form = Widgets.openRecord(page, "registrations", null, null, 12, "registrationForm");
+        Widgets.rate(page, form, "rating", 2);
+        saved(Widgets.save(page, form));
+        assertTrue(Widgets.stored("registrationForm", 12).get("rating").isJsonNull(), "the rating is cleared");
     }
 }

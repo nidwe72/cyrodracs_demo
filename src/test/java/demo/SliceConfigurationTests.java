@@ -80,6 +80,7 @@ class SliceConfigurationTests {
     @Autowired ViewDataService viewData;
     @Autowired ColumnFilterMetadataService columnFilters;
     @Autowired DataFormPersistenceService forms;
+    @Autowired org.springframework.graphql.ExecutionGraphQlService graphQl;
     @Autowired DataFormEvaluationService evaluation;
     @Autowired GridDataService grids;
     @Autowired EntitySelectService selects;
@@ -164,8 +165,9 @@ class SliceConfigurationTests {
 
     @Test
     void everyFormOpensForANewRecord() {
-        // the web app loads no values for a new record (model v5 gap 11), it only evaluates the form
+        // the web app loads the entity's defaults for a new record (FB2), then evaluates the form
         for (String code : FORMS) {
+            assertNotNull(sciens.cyrodracs.appconfig.NewRecordDefaultsTest.defaultsOf(graphQl, code), code);
             Map<String, ElementState> states = assertDoesNotThrow(
                     () -> evaluation.evaluate(code, null, null, Map.of(), Set.of()), code);
             assertNotNull(states, code);

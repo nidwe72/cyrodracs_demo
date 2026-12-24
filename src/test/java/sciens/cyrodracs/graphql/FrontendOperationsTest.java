@@ -55,11 +55,11 @@ import graphql.validation.Validator;
 class FrontendOperationsTest {
 
     /**
-     * Number of documents in the frontend, counted when S3b started
+     * Number of documents in the frontend (34 since BF4 added LoadFormDefaults), first counted when S3b started
      * (2026-12-19; all of them in the library, the demo's web app has none). Adding or removing a document means changing this number:
      * that way a document the extraction misses cannot go unnoticed.
      */
-    private static final int EXPECTED_DOCUMENTS = 33;
+    private static final int EXPECTED_DOCUMENTS = 34;
 
     private static final Pattern DOCUMENT_START =
             Pattern.compile("^(query|mutation|subscription)\\b|^\\{\\s*[A-Za-z_]");

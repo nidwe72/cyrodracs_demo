@@ -189,7 +189,7 @@ class SeedTests {
         String welcome = tree.get("welcome").getContent();
         String limits = tree.get("limits").getContent();
         assertTrue(welcome.contains("A tour in three steps"), welcome);
-        assertTrue(welcome.contains("tick Active on a new contact"), welcome);
+        assertFalse(welcome.contains("tick Active on a new contact"), "gap 11 is closed (FB2): no hint left");
         assertTrue(welcome.contains("the events organisations run"), welcome);
         assertTrue(tree.get("grpEvents").getChildren().stream()
                 .anyMatch(n -> "aboutEvents".equals(n.getCode()) && n.getContent().contains("bottom up")), "aboutEvents");
@@ -201,13 +201,16 @@ class SeedTests {
         // the 18 gaps of model v5 section 8, since D9b the menu depth (the library reads 5 levels), since DF3
         // without gap 16 (it does not occur, UniqueConstraintSaveTest), since BF1 without gaps 1 and 13 (labels:
         // LabelRenderingTest), since BF3 without gaps 5 (IN with a list: FilteredEntitySelectEndToEndTest) and 15
-        // (the runner's rule V0067: MigrationsAppliedTest); the numbers stay
-        assertEquals(14, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 5, 13, 15, 16");
-        for (String closed : List.of("1", "5", "13", "15", "16")) {
+        // (the runner's rule V0067: MigrationsAppliedTest), since BF4 without gap 11 (entity defaults on new
+        // records: NewRecordDefaultsTest); the numbers stay
+        assertEquals(13, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 5, 11, 13, 15, 16");
+        for (String closed : List.of("1", "5", "11", "13", "15", "16")) {
             assertFalse(numbered.contains(closed), "gap " + closed + " is closed");
         }
         assertTrue(limits.contains("17. The framework does not stop records from pointing at each other"), limits);
         assertTrue(limits.contains("19. The menu shows five levels"), limits);
+        assertTrue(limits.contains("9. The slider and the rating have fixed ranges (0 to 100, 1 to 5).\n"),
+                "gap 9 keeps only the fixed ranges: " + limits);
         assertFalse(welcome.contains("phase D1c") || limits.contains("phase D1c"), "placeholder texts left");
     }
 
