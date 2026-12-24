@@ -24,7 +24,7 @@
 #                              terminal, else db/demo.sql.new stays for a look.
 #                              Never renames or removes a column. Runs
 #                              tools/ensure-framework.sh (the private switch) and
-#                              builds the demo jar (./mvnw package -DskipTests).
+#                              builds the demo jar (../cyrodracs/tools/app-jar.sh package).
 #
 # build, step by step (model v5 5.2):
 #   1. sqlite3 <new db> < demo.sql (into a temporary file, moved into place
@@ -248,7 +248,8 @@ add_column() {   # $1 = keep | drop | ask
   # the backend runs on the framework of ../cyrodracs (the private switch)
   "$APP/tools/ensure-framework.sh" || die "framework install failed"
   echo "demo-db: building the demo jar (./mvnw package -DskipTests) ..."
-  (cd "$APP" && ./mvnw -q package -DskipTests) || die "the demo build failed"
+  # app-jar.sh: an old target jar on another framework jar is deleted first (BF1a)
+  "$ws/cyrodracs/tools/app-jar.sh" package "$APP" cyrodracs-demo || die "the demo build failed"
   jar="$(ls "$APP"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
   [ -n "$jar" ] || die "the build produced no jar"
   new_tmp; tmpdir="$NEW_TMP"; tmpdb="$tmpdir/demo.db"; log="$tmpdir/backend.log"

@@ -194,11 +194,17 @@ code_key() {
 # Backend: the demo jar on the installed framework jar. One key over both
 # repos, so a framework-only change rebuilds too; the demo's key leaves out
 # ui-tests/ (a changed test needs no new backend; HEAD is in the key anyway).
+# The key also holds the hash of the installed framework jar (BF1a = A,
+# ../../cyrodracs/tools/app-jar.sh), taken after ensure-framework.sh; the
+# build goes through app-jar.sh package, which deletes an old target jar
+# holding another framework jar (package without clean kept it) and checks
+# the new jar holds the installed one.
 for r in "$FRAMEWORK" "$APP_PROJECT"; do
   [ -d "$r/.git" ] || fail "repo $r not found"
 done
 BACKEND_JAR="$CACHE/backend.jar"
-backend_key() { echo "$(code_key "$FRAMEWORK" "" .) $(code_key "$APP_PROJECT" "" . ':!ui-tests')" | sha256sum | cut -c1-16; }
+APP_JAR="$FRAMEWORK/tools/app-jar.sh"
+backend_key() { echo "$(code_key "$FRAMEWORK" "" .) $(code_key "$APP_PROJECT" "" . ':!ui-tests') fw-jar $("$APP_JAR" hash "$APP_PROJECT")" | sha256sum | cut -c1-16; }
 
 # Web app: cyrodracs_demo_frontend on the library cyrodracs_frontend through
 # the app's ignored pubspec_overrides.yaml. One key over app, library, the
@@ -223,11 +229,13 @@ if [ $NO_BUILD = 1 ]; then
   [ "$(cat "$CACHE/$WEB_NAME.key" 2>/dev/null)" = "$(web_key)" ] \
     || echo "note: --no-build: .cache/$WEB_NAME is older than the code of the web app or library"
 else
+  # the framework first: the key holds the installed framework jar's hash
+  "$APP_PROJECT/tools/ensure-framework.sh" $([ $REBUILD = 1 ] && echo --force) > "$RUN_DIR/framework-install.log" 2>&1 \
+    || fail "framework install (see framework-install.log)"
   key="$(backend_key)"
   if [ $REBUILD = 1 ] || [ ! -f "$BACKEND_JAR" ] || [ "$(cat "$CACHE/backend.key" 2>/dev/null)" != "$key" ]; then
     echo "building backend ..."
-    { "$APP_PROJECT/tools/ensure-framework.sh" $([ $REBUILD = 1 ] && echo --force) \
-        && (cd "$APP_PROJECT" && ./mvnw -q package -DskipTests); } > "$RUN_DIR/backend-build.log" 2>&1 \
+    "$APP_JAR" package "$APP_PROJECT" cyrodracs-demo > "$RUN_DIR/backend-build.log" 2>&1 \
       || fail "backend build (see backend-build.log)"
     jar="$(ls "$APP_PROJECT"/target/cyrodracs-demo-*.jar 2>/dev/null | grep -v plain | head -1)"
     [ -n "$jar" ] || fail "backend build produced no jar"
