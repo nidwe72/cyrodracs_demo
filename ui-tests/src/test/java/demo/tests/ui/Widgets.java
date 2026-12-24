@@ -39,7 +39,9 @@ import java.util.regex.Pattern;
  *       TIME_PICKER does. The day buttons are labelled "15, Saturday, December
  *       15, 1990"; the time dialog is filled in its text mode.</li>
  * </ul>
- * Candidates for the testkit's {@code Field} after the playground.
+ * The testkit's {@code Field} has these methods since framework 0.4.0 (BF8, TK4) and
+ * {@link EntityForm#save} saves long forms fast (TK5); the tests move to them with the
+ * release (phase BR), because until then they must compile on the released testkit 0.3.0.
  */
 final class Widgets {
     private Widgets() {}
@@ -73,8 +75,8 @@ final class Widgets {
     }
 
     /**
-     * The form's Submit button, wheeled into the window. {@link EntityForm#save} cannot be used
-     * on a long form: it wheels over the middle of the form, where a table takes the wheel for
+     * The form's Submit button, wheeled into the window. {@link EntityForm#save} of testkit 0.3.0
+     * cannot be used on a long form: it wheels over the middle of the form, where a table takes the wheel for
      * itself, and wants the button 60 px above the window's lower edge, which a button at the
      * very end of a long form never gets to; it wheels 3 x 20 times in vain (15 s) and then
      * clicks. Here the wheel turns beside the form until the button is inside the window or
