@@ -241,7 +241,8 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100621, 'contactName', NULL, 100618, 'TableColumnRendererRef'),
 
 -- A deep menu: with "Framework tests" five nested groups, then the list
--- tLevel5 of all contacts.
+-- tLevel5 of all countries (countries, not contacts: the browser
+-- walk-through walks countryForm without the known gap of contactForm).
 (100630, 'tMenu', NULL, 100600, 'ViewNode'),
 (100631, 'tMenu_type', 'GROUP', 100630, 'ViewNodeType'),
 (100632, 'Level 1', NULL, 100630, 'ViewNodeLabel'),
@@ -257,8 +258,8 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100670, 'tLevel5', NULL, 100660, 'ViewNode'),
 (100671, 'tLevel5_type', 'ENTITY_LIST', 100670, 'ViewNodeType'),
 (100672, 'Level 5', NULL, 100670, 'ViewNodeLabel'),
-(100673, 'allContacts', NULL, 100670, 'ViewNodeProviderRef'),
-(100674, 'contactForm', NULL, 100670, 'ViewNodeDataFormRef'),
+(100673, 'allCountries', NULL, 100670, 'ViewNodeProviderRef'),
+(100674, 'countryForm', NULL, 100670, 'ViewNodeDataFormRef'),
 (100675, 'col_name', NULL, 100670, 'TableColumn'),
 (100676, 'name', NULL, 100675, 'TableColumnKey'),
 (100677, 'Name', NULL, 100675, 'TableColumnHeader'),
@@ -317,9 +318,7 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 -- A filter nested deep: tDeepFilter's AND group holds an OR group, and so on,
 -- six groups, then the condition euMember = true on level 7 (library gap
 -- B3: the web app read filter groups only 5 levels deep); the list
--- tDeepFilterList shows the 27 EU countries. On COUNTRY, not CONTACT: its
--- list opens countryForm, which the browser walk-through walks without the
--- known gap of contactForm.
+-- tDeepFilterList shows the 27 EU countries.
 (100800, 'tDeepFilter', NULL, -1, 'EntityProvider'),
 (100801, 'COUNTRY', 'COUNTRY', 100800, 'EntityProviderEntityType'),
 (100810, 'tDeep1', NULL, 100800, 'FilterNode'),

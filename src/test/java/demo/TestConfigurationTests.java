@@ -149,7 +149,7 @@ class TestConfigurationTests {
             var page = assertDoesNotThrow(() -> viewData.getDataPaged(list, 0, 10), list);
             assertNotNull(page.items(), list);
         }
-        assertEquals(40L, (long) viewData.getDataPaged("tLevel5", 0, 10).totalCount(), "all contacts");
+        assertEquals(249L, (long) viewData.getDataPaged("tLevel5", 0, 10).totalCount(), "all countries");
     }
 
     /** List codes below a group; a list deeper than one group carries "@" and the number of groups above it. */
