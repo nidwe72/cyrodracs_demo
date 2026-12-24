@@ -6,14 +6,16 @@ import sciens.cyrodracs.appconfig.value.LocalDateTimeConverter;
 import java.time.LocalDateTime;
 
 /**
- * A person signed up for an event (model v5, 1.1). Unique (event, attendee).
+ * A person signed up for an event (model v5, 1.1). Unique (event, attendee),
+ * declared as a unique index (the framework's save check reads those too,
+ * FB4; the database's index has the same name).
  * registeredAt is stored as ISO text with {@code T} and seconds (decision
  * QT = A, model v5 1.3).
  */
 @Entity
 @Table(name = "REGISTRATION",
-        uniqueConstraints = @UniqueConstraint(name = "uk_registration_event_attendee",
-                columnNames = {"event_id", "attendee_id"}))
+        indexes = @Index(name = "uk_registration_event_attendee", columnList = "event_id, attendee_id",
+                unique = true))
 public class Registration {
 
     @Id

@@ -180,7 +180,9 @@ dump() {   # $1 = database, $2 = output file (default: the dump itself)
 # that the database lacks, as CREATE UNIQUE INDEX statements: Hibernate's
 # ddl-auto=update creates them neither for new tables nor for new columns in
 # SQLite (phase D1a). The index name is the constraint's name, so every
-# constraint needs one (and explicit column names, model v5 1.3).
+# constraint needs one, and its columnNames must be the physical names
+# (explicit or default ones, FB4). A unique @Index is not read here (the
+# dump holds the registration's index already).
 missing_unique_indexes() {   # $1 = database
   python3 - "$APP/src/main/java" "$1" <<'PY'
 import re, sqlite3, sys

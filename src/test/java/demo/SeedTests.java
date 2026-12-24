@@ -168,7 +168,8 @@ class SeedTests {
         Event party = entityManager.find(Event.class, 2L);
         assertEquals(LocalTime.of(22, 15, 30), party.getEndTime());
         assertEquals(LocalTime.of(18, 30), party.getStartTime());
-        assertEquals(0, new BigDecimal("12.50").compareTo(party.getPrice()), "12.50 (scale lost: gap 7)");
+        // stored as the number 12.5; loaded with its column's scale (FB7, gap 7 closed)
+        assertEquals(new BigDecimal("12.50"), party.getPrice(), "12.50 with its scale");
         assertNull(entityManager.find(Event.class, 7L).getEventDate(), "event 7 has no date");
 
         List<Registration> registrations = entityManager
@@ -202,9 +203,12 @@ class SeedTests {
         // without gap 16 (it does not occur, UniqueConstraintSaveTest), since BF1 without gaps 1 and 13 (labels:
         // LabelRenderingTest), since BF3 without gaps 5 (IN with a list: FilteredEntitySelectEndToEndTest) and 15
         // (the runner's rule V0067: MigrationsAppliedTest), since BF4 without gap 11 (entity defaults on new
-        // records: NewRecordDefaultsTest); the numbers stay
-        assertEquals(13, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 5, 11, 13, 15, 16");
-        for (String closed : List.of("1", "5", "11", "13", "15", "16")) {
+        // records: NewRecordDefaultsTest), since BF5 without gaps 7 (decimals keep their scale:
+        // SliceConfigurationTests) and 18 (unique rules without column names: UniqueConstraintSaveTest); the
+        // numbers stay
+        assertEquals(11, numbered.size(),
+                "the gaps of model v5 section 8 and the menu depth, without 1, 5, 7, 11, 13, 15, 16, 18");
+        for (String closed : List.of("1", "5", "7", "11", "13", "15", "16", "18")) {
             assertFalse(numbered.contains(closed), "gap " + closed + " is closed");
         }
         assertTrue(limits.contains("17. The framework does not stop records from pointing at each other"), limits);

@@ -18,23 +18,24 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The save check of the four {@code @UniqueConstraint}s of the demo model
- * (playground model v5 1.3, 6.1 "unique constraint at save"; phase D6c):
- * Event (series_id, year), EventSeries (organiser_id, name), Registration
- * (event_id, attendee_id), Contact2Tag (contact_id, tag_id). Every column
- * carries an explicit name, so the framework's check
- * ({@code DataFormPersistenceService.checkUniqueConstraints}) finds them
- * (gap 18: without the names it skips them silently). A duplicate is
- * refused through {@link DataFormSaveService}, the path of the GraphQL save;
- * a stored record saved again with its own values is not a duplicate.
+ * The save check of the unique rules of the demo model (playground model v5
+ * 1.3, 6.1 "unique constraint at save"; phase D6c; FB4, `gridElement.md`
+ * G9.8.6): Event (series_id, year), EventSeries (organiser_id, name),
+ * Contact2Tag (contact_id, tag_id) as {@code @UniqueConstraint}s, Registration
+ * (event_id, attendee_id) as a unique {@code @Index}. EventSeries' two columns
+ * have no explicit names: the check maps the rule's column names through the
+ * metamodel (gap 18 closed). A duplicate is refused through
+ * {@link DataFormSaveService}, the path of the GraphQL save; a stored record
+ * saved again with its own values is not a duplicate.
  *
- * <p>Gap 16 of model v5 section 8 ("pending duplicates", to be checked in
- * D6) feared that two <b>pending</b> events of one new series with the same
- * year pass the save check, which counts stored rows only. Checked here: the
- * check refuses them, because the pending rows are written one after the
- * other in the save's transaction (IDENTITY ids: each insert runs at once)
- * and the count of the second one sees the first; the whole save is rolled
- * back. The test pins that; gap 16 is closed (off the limits page since DF3).
+ * <p>Pending rows: the check refuses two pending rows of one save that break
+ * a rule together, because the pending rows are written one after the other
+ * in the save's transaction (IDENTITY ids: each insert runs at once) and the
+ * count of the second one sees the first; the whole save is rolled back.
+ * Checked for a new parent (gap 16 of model v5 section 8, closed since DF3),
+ * for a stored parent and for the unique-index rule (review F2 of the bug
+ * run). Pending rows are always new records, so two edited rows cannot meet
+ * in one save.
  */
 @SpringBootTest
 class UniqueConstraintSaveTest {
@@ -142,6 +143,54 @@ class UniqueConstraintSaveTest {
         assertEquals("Pending party", entityManager.find(EventSeries.class, series).getName());
     }
 
+    /** A rule without explicit column names (EventSeries: organiser, name) is checked (FB4, gap 18 closed). */
+    @Test
+    void aRuleWithoutExplicitColumnNamesIsChecked() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> save("eventSeriesForm",
+                null, Map.of("organiser", ORGANISER, "name", "Summer party")));
+        assertEquals("Duplicate: an entry with the same organiser and name already exists", e.getMessage());
+        assertEquals(List.of("organiser_id", "name"), columns("event_series", "uk_event_series_organiser_name"),
+                "the default names are the physical ones");
+    }
+
+    /** Two pending events of a stored series with the same year, and one that clashes with a stored event. */
+    @Test
+    void pendingEventsOfAStoredSeriesThatClashAreRefused() {
+        long eventsBefore = count("select count(*) from event");
+        DataFormData twice = form("eventSeriesForm", Map.of("organiser", ORGANISER, "name", "Summer party"));
+        twice.setEntityId(SERIES);
+        twice.getPendingChildren().add(child("eventForm", "events", Map.of("year", "2031", "priceKind", "FREE")));
+        twice.getPendingChildren().add(child("eventForm", "events", Map.of("year", "2031", "priceKind", "FREE")));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> saveService.save(twice));
+        assertEquals("Duplicate: an entry with the same series and year already exists", e.getMessage(),
+                causes(e));
+
+        DataFormData stored = form("eventSeriesForm", Map.of("organiser", ORGANISER, "name", "Summer party"));
+        stored.setEntityId(SERIES);
+        stored.getPendingChildren().add(child("eventForm", "events", Map.of("year", "2026", "priceKind", "FREE")));
+        e = assertThrows(IllegalArgumentException.class, () -> saveService.save(stored));
+        assertEquals("Duplicate: an entry with the same series and year already exists", e.getMessage(),
+                causes(e));
+        assertEquals(eventsBefore, count("select count(*) from event"), "no event stored");
+    }
+
+    /** The unique-index rule (Registration) over two pending rows of a stored event. */
+    @Test
+    void twoPendingRegistrationsOfOnePersonAreRefusedByTheUniqueIndexRule() {
+        long registrationsBefore = count("select count(*) from registration");
+        long person = count("select min(id) from contact where kind = 'PERSON' and id not in"
+                + " (select attendee_id from registration where event_id = " + EVENT + ")");
+        Map<String, Object> eventValues = Map.of("series", SERIES, "year", "2026");
+        DataFormData data = form("eventForm", eventValues);
+        data.setEntityId(EVENT);
+        data.getPendingChildren().add(child("registrationForm", "registrations", Map.of("attendee", person)));
+        data.getPendingChildren().add(child("registrationForm", "registrations", Map.of("attendee", person)));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> saveService.save(data));
+        assertEquals("Duplicate: an entry with the same event and attendee already exists", e.getMessage(),
+                causes(e));
+        assertEquals(registrationsBefore, count("select count(*) from registration"), "no registration stored");
+    }
+
     /** Saves a form (new record when {@code id} is null) and returns the record's id. */
     private Long save(String form, Long id, Map<String, Object> values) {
         DataFormData data = form(form, values);
@@ -170,6 +219,15 @@ class UniqueConstraintSaveTest {
     private Object[] pair(String sql) {
         Object[] row = (Object[]) entityManager.createNativeQuery(sql).getSingleResult();
         return new Object[]{((Number) row[0]).longValue(), ((Number) row[1]).longValue()};
+    }
+
+    /** The columns of a unique index in the database, in order. */
+    @SuppressWarnings("unchecked")
+    private List<String> columns(String table, String index) {
+        List<Object[]> rows = entityManager.createNativeQuery("select seqno, name from pragma_index_info('" + index
+                + "')").getResultList();
+        assertFalse(rows.isEmpty(), "index " + index + " of " + table);
+        return rows.stream().map(r -> String.valueOf(r[1])).toList();
     }
 
     private long count(String sql) {

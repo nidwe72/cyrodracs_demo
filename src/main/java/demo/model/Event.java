@@ -12,7 +12,8 @@ import java.time.LocalTime;
  * One edition of a series in one year, such as "Summer party · 2026" (model
  * v5, 1.1). Unique (series, year). The date and the times are stored as ISO
  * text through the framework's converters (decision QT = A, model v5 1.3);
- * price and maxPrice come back without their scale in SQLite (gap 7).
+ * price and maxPrice are stored as numbers and come back with their column's
+ * scale, 12.50 (the framework's DecimalScaleIntegrator; gap 7 closed).
  */
 @Entity
 @Table(name = "EVENT",

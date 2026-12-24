@@ -229,4 +229,17 @@ class FormWidgetsTest {
         saved(Widgets.save(page, form));
         assertTrue(Widgets.stored("registrationForm", 12).get("rating").isJsonNull(), "the rating is cleared");
     }
+
+    /**
+     * A decimal keeps its scale (FB7, `dataForms.md` DF2; gap 7 of the limits page, closed): event 2's
+     * price is stored as the number 12.5 and shown as 12.50; the form is not changed by loading it.
+     */
+    @Test
+    @Order(8)
+    void aDecimalShowsWithItsScale(Page page) {
+        assertEquals("12.50", str(Widgets.stored("eventForm", 2), "price"), "the form loads the text 12.50");
+        EntityForm form = Widgets.openRecord(page, "events", null, null, 2, "eventForm");
+        assertEquals("12.50", form.field("price").value());
+        form.back(0);
+    }
 }

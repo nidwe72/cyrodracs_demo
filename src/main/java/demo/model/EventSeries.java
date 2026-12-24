@@ -4,8 +4,10 @@ import jakarta.persistence.*;
 
 /**
  * Something an organisation runs again and again, such as its "Summer party"
- * (model v5, 1.1). Unique (organiser, name); both columns carry explicit names
- * so the framework's save check sees the constraint (model v5 1.3, gap 18).
+ * (model v5, 1.1). Unique (organiser, name). The two columns of the rule have
+ * no explicit names: their default names (organiser_id, name) are the
+ * physical ones, and the framework's save check maps them through the
+ * metamodel (gap 18 closed).
  */
 @Entity
 @Table(name = "EVENT_SERIES",
@@ -19,11 +21,9 @@ public class EventSeries {
 
     /** The organisation that runs the series (mandatory in the form). */
     @ManyToOne
-    @JoinColumn(name = "organiser_id")
     private Contact organiser;
 
     /** Mandatory in the form. */
-    @Column(name = "name")
     private String name;
 
     @Column(name = "description")

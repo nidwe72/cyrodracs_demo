@@ -280,8 +280,8 @@ class SliceConfigurationTests {
             assertEquals("2025-12-12", String.valueOf(e.get("date")));
             assertEquals("18:30", String.valueOf(e.get("start")));
             assertEquals("22:15:30", String.valueOf(e.get("end")));
-            assertEquals(0, new java.math.BigDecimal("12.50").compareTo(new java.math.BigDecimal(
-                    String.valueOf(e.get("price")))), "price (its scale is lost: gap 7)");
+            // the price keeps its column's scale and reaches the client as text (FB7, gap 7 closed)
+            assertEquals("12.50", e.get("price"), "price with its scale");
             Map<String, Object> r = forms.load("registrationForm", registration).getValues();
             // the form's JSON gives a date-time as LocalDateTime.toString (no ":00" seconds); stored with seconds
             assertEquals("2025-11-30T09:05", String.valueOf(r.get("registered")));
