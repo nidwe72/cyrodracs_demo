@@ -36,8 +36,9 @@ import static org.junit.jupiter.api.Assertions.*;
  * copy {@code false} was the text "false" (a section showed), a method like
  * {@code displayName} and {@code id} were unknown (the label threw), and a
  * reference circle ran out of stack. A null value in a variable tag threw in
- * every place, before and after (jmustache's default, kept on purpose: the
- * pin below); a section over a null value is empty.
+ * every place, before and after BF1 (jmustache's default, pinned 24.12.);
+ * since BF1b (decision A) it renders as empty text in every place; a section
+ * over a null value is empty.
  *
  * <p>Seed (dump header and db/demo.sql): 7 Berger &amp; Söhne (no newsletter,
  * a website, part of nothing), 8 O'Neill Consulting (newsletter), 3 Chess
@@ -147,26 +148,20 @@ class LabelRenderingTest {
     }
 
     /**
-     * The null behaviour, the same in every place before and after BF1 (jmustache's default compiler
-     * settings for null): a null value in a variable tag throws, also behind a null reference; a section
-     * over a null value is empty, and an inverted section shows.
+     * The null behaviour (BF1b = A, `viewIntegration.md` V6.4), the same in every place: a null value in a
+     * variable tag renders as empty text, also behind a null reference; a section over a null value is
+     * empty, and an inverted section shows.
      */
     @Test
-    void aNullValueThrowsInAVariableAndIsEmptyInASection() {
-        assertEquals(all("ERROR"), errorsOnly(everywhere("{{name}}: {{website}}", GRAZ)), "null attribute");
-        assertEquals(all("ERROR"), errorsOnly(everywhere("{{name}} ({{partOf.name}})", BERGER)), "null reference");
+    void aNullValueIsEmptyTextAndEmptyInASection() {
+        assertEquals(all("Chess Club Graz: "), everywhere("{{name}}: {{website}}", GRAZ), "null attribute");
+        assertEquals(all("Berger & Söhne ()"), everywhere("{{name}} ({{partOf.name}})", BERGER), "null reference");
         assertEquals(all("Berger & Söhne (part of nothing)"),
                 everywhere("{{name}}{{#partOf}} (part of {{name}}){{/partOf}}{{^partOf}} (part of nothing){{/partOf}}",
                         BERGER), "sections over a null reference");
         assertEquals(all("Chess Club Graz (part of Austrian Chess Federation)"),
                 everywhere("{{name}}{{#partOf}} (part of {{name}}){{/partOf}}{{^partOf}} (part of nothing){{/partOf}}",
                         GRAZ), "a section over a reference renders on that record");
-    }
-
-    private static Map<String, String> errorsOnly(Map<String, String> labels) {
-        Map<String, String> out = new LinkedHashMap<>();
-        labels.forEach((place, text) -> out.put(place, text.startsWith("ERROR") ? "ERROR" : text));
-        return out;
     }
 
     /**
