@@ -328,8 +328,8 @@ class SliceConfigurationTests {
     }
 
     /**
-     * partOfNoCycle (model v5 2.3, phase D6c) keeps reference circles out of the data (labels follow every
-     * reference with no stop: framework bug F1, gap 17). Seed: 2 Chess Club Linz is part of 1 Austrian Chess
+     * partOfNoCycle (model v5 2.3, phase D6c) keeps reference circles out of the data (a data rule: since BF1
+     * labels survive a circle, LabelRenderingTest; the framework itself does not stop circles, gap 17). Seed: 2 Chess Club Linz is part of 1 Austrian Chess
      * Federation; 6 Hiking Group Salzburg is part of 5, which is part of 4 Alpine Hiking Association.
      */
     @Test

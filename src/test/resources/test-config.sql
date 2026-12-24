@@ -28,7 +28,8 @@
 -- tExpressionProviderList: ListViewExpressionFilterTest,
 -- StoredExpressionsCompileTest; tSearch: SearchableSelectTest; tValidity and
 -- tLockedPrice: ValidityRuleTest; tFilterValues and tListValue:
--- FilteredEntitySelectEndToEndTest (pins FB10 and gap 5). The demo's TestConfigurationTests checks the rows themselves.
+-- FilteredEntitySelectEndToEndTest (pins FB10 and gap 5); tLabel, tLabelList
+-- and tLabels: LabelRenderingTest. The demo's TestConfigurationTests checks the rows themselves.
 
 DELETE FROM app_config_object WHERE id >= 100000;
 
@@ -272,7 +273,45 @@ INSERT INTO test_config_rows (id, code, enum_value, parent, type) VALUES
 (100686, 'Street', NULL, 100684, 'TableColumnHeader'),
 (100687, 'col_city', NULL, 100680, 'TableColumn'),
 (100688, 'city', NULL, 100687, 'TableColumnKey'),
-(100689, 'City', NULL, 100687, 'TableColumnHeader');
+(100689, 'City', NULL, 100687, 'TableColumnHeader'),
+
+-- Labels (bug-fix phase BF1: FB1, FB3, FB6): the renderer tLabel on contacts
+-- (a name with & or ', a yes/no section, a method of the entity and the id)
+-- in a list column (tLabelList), a table column (form tLabels, table
+-- tLabelStaff: the employments of the form's organisation, beside an editable
+-- note so the form raises no hint) and through the
+-- select, the column picker and pending rows (LabelRenderingTest).
+(100690, 'tLabelList', NULL, 100600, 'ViewNode'),
+(100691, 'tLabelList_type', 'ENTITY_LIST', 100690, 'ViewNodeType'),
+(100692, 'Labels', NULL, 100690, 'ViewNodeLabel'),
+(100693, 'allEmployments', NULL, 100690, 'ViewNodeProviderRef'),
+(100694, 'col_employer', NULL, 100690, 'TableColumn'),
+(100695, 'employer', NULL, 100694, 'TableColumnKey'),
+(100696, 'Employer', NULL, 100694, 'TableColumnHeader'),
+(100697, 'tLabel', NULL, 100694, 'TableColumnRendererRef'),
+(100700, 'tLabel', NULL, -1, 'EntityRenderer'),
+(100701, 'CONTACT', 'CONTACT', 100700, 'EntityRendererEntityType'),
+(100702, '{{name}}{{#newsletter}} ★{{/newsletter}} · {{displayName}} · #{{id}}', NULL, 100700, 'EntityRendererTemplate'),
+(100703, 'name', NULL, 100700, 'EntityRendererSearchField'),
+(100704, 'sortByName', NULL, 100700, 'EntityRendererSortField'),
+(100705, 'name', NULL, 100704, 'EntityRendererSortFieldField'),
+(100706, 'ASC', 'ASC', 100704, 'EntityRendererSortFieldDirection'),
+(100710, 'tLabels', NULL, -1, 'DataForm'),
+(100711, 'tLabels_entity', 'CONTACT', 100710, 'DataFormEntityType'),
+(100712, 'Framework test labels', NULL, 100710, 'DataFormLabel'),
+(100714, 'tLabelNote', NULL, 100710, 'DataFormElement'),
+(100715, 'tLabelNote_type', 'TEXTAREA', 100714, 'DataFormElementType'),
+(100716, 'note', NULL, 100714, 'DataBinding'),
+(100717, 'true', NULL, 100714, 'Editable'),
+(100720, 'tLabelStaff', NULL, 100710, 'DataFormElement'),
+(100721, 'tLabelStaff_type', 'GRID', 100720, 'DataFormElementType'),
+(100722, 'allEmployments', NULL, 100720, 'EntityProviderRef'),
+(100723, 'false', NULL, 100720, 'Editable'),
+(100724, 'employer', NULL, 100720, 'ParentReference'),
+(100725, 'col_employer', NULL, 100720, 'GridTableColumn'),
+(100726, 'employer', NULL, 100725, 'GridTableColumnKey'),
+(100727, 'Employer', NULL, 100725, 'GridTableColumnHeader'),
+(100728, 'tLabel', NULL, 100725, 'GridTableColumnRendererRef');
 
 INSERT INTO app_config_object (id, code, enum_value, parent_object_id, type_id)
 SELECT r.id, r.code, r.enum_value,

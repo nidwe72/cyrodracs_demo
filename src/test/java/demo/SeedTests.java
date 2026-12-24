@@ -71,7 +71,7 @@ class SeedTests {
         for (Contact c : contacts) {
             // the stored name is what the entity would write
             assertEquals(c.displayName(), c.getName(), "name of contact " + c.getId());
-            // no partOf circle (model v5 gap 17): every chain ends within a few steps
+            // no partOf circle (the demo's data rule partOfNoCycle, gap 17): every chain ends within a few steps
             Contact up = c.getPartOf();
             for (int i = 0; up != null; i++) {
                 assertTrue(i < 5 && !Objects.equals(up.getId(), c.getId()), "partOf circle at contact " + c.getId());
@@ -198,11 +198,13 @@ class SeedTests {
         for (String line : limits.split("\n")) {
             if (line.matches("\\d+\\. .*")) numbered.add(line.substring(0, line.indexOf('.')));
         }
-        // the 18 gaps of model v5 section 8, since D9b the menu depth (the library reads 5 levels), and
-        // since DF3 without gap 16 (it does not occur, UniqueConstraintSaveTest); the numbers stay
-        assertEquals(18, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 16");
-        assertFalse(numbered.contains("16"), "gap 16 is closed");
-        assertTrue(limits.contains("15. A framework migration script") && limits.contains("17. Records that point"), limits);
+        // the 18 gaps of model v5 section 8, since D9b the menu depth (the library reads 5 levels), since DF3
+        // without gap 16 (it does not occur, UniqueConstraintSaveTest), since BF1 without gaps 1 and 13 (labels:
+        // LabelRenderingTest); the numbers stay
+        assertEquals(16, numbered.size(), "the gaps of model v5 section 8 and the menu depth, without 1, 13, 16");
+        assertFalse(numbered.contains("1") || numbered.contains("13") || numbered.contains("16"), "gaps 1, 13, 16 are closed");
+        assertTrue(limits.contains("15. A framework migration script")
+                && limits.contains("17. The framework does not stop records from pointing at each other"), limits);
         assertTrue(limits.contains("19. The menu shows five levels"), limits);
         assertFalse(welcome.contains("phase D1c") || limits.contains("phase D1c"), "placeholder texts left");
     }

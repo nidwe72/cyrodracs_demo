@@ -44,15 +44,15 @@ class TestConfigurationTests {
     static final long FIRST_ID = 100000L;
 
     /** Rows of test-config.sql (its check line compares the same count). */
-    static final int ROWS = 190;
+    static final int ROWS = 221;
 
     static final List<String> FORMS = List.of("tFields", "tSearch", "tValidity", "tLockedPrice", "tFilterValues",
-            "tListValue");
+            "tListValue", "tLabels");
     static final List<String> PROVIDERS = List.of("tVenuesByScalar", "tTagsByListValue");
-    static final List<String> RENDERERS = List.of("tBareCountryCaption");
+    static final List<String> RENDERERS = List.of("tBareCountryCaption", "tLabel");
     static final List<String> EXPRESSIONS = List.of("tTypeNotOther", "tStreetCheck", "tStreetVisibleByCity",
             "tNeverEditable", "tAlwaysInvalid", "tOrganiserIdScalar", "tTagIdsList");
-    static final List<String> LISTS = List.of("tFieldsList", "tLevel5", "tExpressionProviderList");
+    static final List<String> LISTS = List.of("tFieldsList", "tLevel5", "tExpressionProviderList", "tLabelList");
 
     /**
      * The config issues the test rows are meant to raise (model v5 section 3), in the checker's order: the
@@ -142,7 +142,7 @@ class TestConfigurationTests {
         assertEquals("Framework tests", tests.getLabel());
         List<String> lists = new ArrayList<>();
         collectLists(tests, 1, lists);
-        assertEquals(List.of("tFieldsList", "tLevel5@5", "tExpressionProviderList"), lists);
+        assertEquals(List.of("tFieldsList", "tLevel5@5", "tExpressionProviderList", "tLabelList"), lists);
         for (String list : LISTS) {
             var page = assertDoesNotThrow(() -> viewData.getDataPaged(list, 0, 10), list);
             assertNotNull(page.items(), list);
