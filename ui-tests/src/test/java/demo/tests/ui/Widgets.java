@@ -93,10 +93,15 @@ final class Widgets {
         for (int i = 0; i < 30; i++) {
             var box = save.boundingBox();
             if (box == null || box.y + box.height <= size.height) break;
-            if (box.y == last) break;
+            if (box.y == last) {
+                // stopped moving: the form's end, unless the last turn is not drawn yet; one more look
+                FlutterUi.nextFrames(page);
+                box = save.boundingBox();
+                if (box == null || box.y == last || box.y + box.height <= size.height) break;
+            }
             last = box.y;
             page.mouse().wheel(0, 800);
-            page.waitForTimeout(150);
+            FlutterUi.nextFrames(page); // Flutter draws the scrolled form in its next frames (TK6)
         }
         return save;
     }
@@ -121,8 +126,9 @@ final class Widgets {
         page.onRequest(watch);
         try {
             FlutterUi.waitForGraphQl(page, "CheckDataForm", () -> FlutterUi.click(save));
+            // a save would be sent where the check's answer arrives: seen after the frames that draw it (TK6)
             FlutterUi.nextFrames(page);
-            page.waitForTimeout(200);
+            FlutterUi.nextFrames(page);
             if (!saves.isEmpty()) throw new AssertionError(form.code() + ": saved although the check refused: " + saves);
         } finally {
             page.offRequest(watch);
@@ -286,8 +292,18 @@ final class Widgets {
     }
 
     private static void typeAt(Page page, double x, double y, String text) {
+        // wait until the focus is in another text box than before, then for the frames in which
+        // Flutter starts editing it (TK6; the testkit's Field.typeAt does the same)
+        page.evaluate("() => { window.__tkFocusBefore = document.activeElement; }");
         page.mouse().click(x, y);
-        page.waitForTimeout(150);
+        try {
+            page.waitForFunction("() => { const a = document.activeElement;"
+                    + " return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a !== window.__tkFocusBefore; }",
+                    null, new Page.WaitForFunctionOptions().setTimeout(2000));
+        } catch (com.microsoft.playwright.TimeoutError ignored) {
+            // the check of the time shown reports a miss
+        }
+        FlutterUi.nextFrames(page);
         FlutterUi.replaceText(page, text);
     }
 
