@@ -28,7 +28,7 @@
          group sciens and the version of ../../cyrodracs/pom.xml: the testkit
          installed from the framework's working copy. -->
     <cyrodracs.groupId>com.github.nidwe72.cyrodracs</cyrodracs.groupId>
-    <cyrodracs.version>v0.3.0</cyrodracs.version>
+    <cyrodracs.version>v0.4.0</cyrodracs.version>
     <!-- defaults for running mvn test by hand; run.sh overrides them -->
     <app.url>http://localhost:8292</app.url>
     <backend.url>http://localhost:8191</backend.url>
