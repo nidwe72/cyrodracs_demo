@@ -40,7 +40,9 @@ more; open points for after the playground are listed in the framework's
 spec `frameworkSeparation.md`, "Open after the playground"). Phase BR:
 the demo on framework 0.4.0 (web app on library tag v0.4.0), the bug-fix
 release; `FormWidgetsTest` drives the widgets through the testkit's
-`Field`, the demo's own helper `Widgets` is gone.
+`Field`, the demo's own helper `Widgets` is gone. Phase WBR1 (T0):
+the demo on framework 0.5.0 (web app on library tag v0.5.0), the first
+release of the widget library (app forms unchanged).
 
 ## Layout
 
@@ -61,7 +63,7 @@ release; `FormWidgetsTest` drives the widgets through the testkit's
 ## Framework version
 
 `pom.xml` names a released framework from JitPack
-(`com.github.nidwe72.cyrodracs:cyrodracs:v0.4.0`, for the tests also
+(`com.github.nidwe72.cyrodracs:cyrodracs:v0.5.0`, for the tests also
 `cyrodracs-test-support`; up to v0.1.0 the group was `com.github.nidwe72`),
 so a clone of this repo alone builds:
 `./mvnw package -DskipTests`. For local work in the workspace,
