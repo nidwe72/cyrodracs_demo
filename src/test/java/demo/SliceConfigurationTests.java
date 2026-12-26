@@ -51,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class SliceConfigurationTests {
 
     static final List<String> FORMS = List.of("contactForm", "addressForm", "phoneNumberForm", "countryForm",
-            "tagForm", "contactTagForm", "employmentForm", "eventSeriesForm", "eventForm", "registrationForm");
+            "tagForm", "contactTagForm", "employmentForm", "eventSeriesForm", "eventForm", "registrationForm",
+            "contactOverviewForm");
 
     static final List<String> PROVIDERS = List.of("allContacts", "persons", "organisations", "newsletterReaders",
             "needsAttention", "atEmails", "oldOrganisations", "allAddresses", "germanSpeaking",
@@ -73,7 +74,7 @@ class SliceConfigurationTests {
 
     static final List<String> LISTS = List.of("contacts", "persons", "organisations", "addresses", "employments",
             "newsletter", "attention", "atEmails", "oldOrganisations", "germanSpeaking", "former", "partTime",
-            "series", "events", "registrations", "withFee", "large", "countries", "euCountries", "tags");
+            "contactOverview", "series", "events", "registrations", "withFee", "large", "countries", "euCountries", "tags");
 
     @Autowired AppConfigStore store;
     @Autowired CompileCheckService compileCheck;
