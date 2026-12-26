@@ -42,7 +42,10 @@ the demo on framework 0.4.0 (web app on library tag v0.4.0), the bug-fix
 release; `FormWidgetsTest` drives the widgets through the testkit's
 `Field`, the demo's own helper `Widgets` is gone. Phase WBR1 (T0):
 the demo on framework 0.5.0 (web app on library tag v0.5.0), the first
-release of the widget library (app forms unchanged).
+release of the widget library (app forms unchanged). Phase WBR2 (T0):
+the demo on framework 0.6.0 (web app on library tag v0.6.0): the
+display elements in the list "Contact overview", the web app hands one
+widget to the library's widget registry.
 
 ## Layout
 
@@ -63,7 +66,7 @@ release of the widget library (app forms unchanged).
 ## Framework version
 
 `pom.xml` names a released framework from JitPack
-(`com.github.nidwe72.cyrodracs:cyrodracs:v0.5.0`, for the tests also
+(`com.github.nidwe72.cyrodracs:cyrodracs:v0.6.0`, for the tests also
 `cyrodracs-test-support`; up to v0.1.0 the group was `com.github.nidwe72`),
 so a clone of this repo alone builds:
 `./mvnw package -DskipTests`. For local work in the workspace,
